@@ -52,16 +52,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Message identique que l'utilisateur existe ou non → anti-énumération
             if ($user && password_verify($password, $user['password'])) {
-                $_SESSION['user_id']  = $user['id'];
-                $_SESSION['username'] = $user['username'];
-                $_SESSION['is_admin'] = (bool) ($user['is_admin'] ?? false);
-                if (!empty($_SESSION['is_admin'])) {
-                    $_SESSION['admin_bypass'] = true;
+                $estAdmin = (bool) ($user['is_admin'] ?? false);
+
+                // Si le site est suspendu/en maintenance, SEUL l'administrateur peut se connecter
+                if (defined('MAINTENANCE_MODE') && MAINTENANCE_MODE === 'site' && !$estAdmin) {
+                    $erreur = '⛔ Accès refusé : Seul l\'administrateur peut se connecter pendant la maintenance du site.';
+                } else {
+                    $_SESSION['user_id']  = $user['id'];
+                    $_SESSION['username'] = $user['username'];
+                    $_SESSION['is_admin'] = $estAdmin;
+                    if ($estAdmin) {
+                        $_SESSION['admin_bypass'] = true;
+                    }
+                    $_SESSION['login_attempts'] = 0;
+                    session_regenerate_id(true); // Prévenir la fixation de session
+                    header('Location: ../index.php');
+                    exit();
                 }
-                $_SESSION['login_attempts'] = 0;
-                session_regenerate_id(true); // Prévenir la fixation de session
-                header('Location: ../index.php');
-                exit();
             } else {
                 $_SESSION['login_attempts']++;
                 if ($_SESSION['login_attempts'] >= 5) {
