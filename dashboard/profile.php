@@ -2,6 +2,9 @@
 session_start();
 require_once __DIR__ . '/../php/config.php';
 
+// Vérification du mode maintenance
+verifier_maintenance('site');
+
 if (!isset($_SESSION['user_id'])) {
     header('Location: ../inscription/login.php');
     exit();

@@ -64,6 +64,87 @@ if ($isAlwaysdata) {
     }
 }
 
+// =============================================
+// MODE MAINTENANCE / SUSPENSION DU SITE
+// =============================================
+// 'site'         : Tout le site et les inscriptions sont suspendus (recommandé pour grosse mise à jour)
+// 'inscriptions' : Seules les inscriptions sont suspendues (jeu & connexion restent ouverts)
+// false          : Site ouvert normalement (mode standard)
+define('MAINTENANCE_MODE', 'site');
+
+/**
+ * Intercepte la requête courante si le mode maintenance est actif.
+ * Permet un bypass pour l'administrateur avec ?admin_bypass=imots2026 ou si connecté en admin.
+ */
+function verifier_maintenance(string $scope = 'all'): void {
+    if (!defined('MAINTENANCE_MODE') || !MAINTENANCE_MODE) {
+        return;
+    }
+
+    if ($scope === 'inscriptions' && MAINTENANCE_MODE !== 'site' && MAINTENANCE_MODE !== 'inscriptions') {
+        return;
+    }
+
+    if (MAINTENANCE_MODE === 'inscriptions' && $scope !== 'inscriptions') {
+        return;
+    }
+
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    // Bypass secret pour tester
+    if (isset($_GET['admin_bypass']) && $_GET['admin_bypass'] === 'imots2026') {
+        $_SESSION['admin_bypass'] = true;
+    }
+
+    // Si utilisateur connecté mais is_admin pas encore en session, on le vérifie
+    if (!empty($_SESSION['user_id']) && !isset($_SESSION['is_admin'])) {
+        try {
+            $connAdm = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME, DB_PORT);
+            if (!$connAdm->connect_error) {
+                $stmtAdm = $connAdm->prepare('SELECT is_admin FROM users WHERE id = ?');
+                $stmtAdm->bind_param('i', $_SESSION['user_id']);
+                $stmtAdm->execute();
+                $resAdm = $stmtAdm->get_result()->fetch_assoc();
+                $_SESSION['is_admin'] = (bool)($resAdm['is_admin'] ?? false);
+                $connAdm->close();
+            }
+        } catch (Throwable $t) {
+            // Silence
+        }
+    }
+
+    // Si administrateur ou bypass actif, on laisse passer
+    if (!empty($_SESSION['admin_bypass']) || !empty($_SESSION['is_admin'])) {
+        return;
+    }
+
+    // Réponse JSON si requête AJAX
+    $isAjax = (
+        (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') ||
+        (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json')) ||
+        (isset($_SERVER['HTTP_X_CSRF_TOKEN']))
+    );
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(503);
+        echo json_encode([
+            'erreur' => 'Le site est actuellement en pause pour une grosse mise à jour. Réouverture très bientôt !'
+        ]);
+        exit();
+    }
+
+    // Affichage de la page de maintenance
+    http_response_code(503);
+    header('Retry-After: 3600');
+    $maintenanceFile = __DIR__ . '/../maintenance.php';
+    if (file_exists($maintenanceFile)) {
+        require $maintenanceFile;
+        exit();
+    }
+}
+
 define('GAME_LAUNCH_DATE', '2026-10-09'); // Lancement officiel aujourd'hui = Jour #1 !
 define('TIMEZONE', 'Africa/Abidjan');
 

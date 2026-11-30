@@ -7,6 +7,9 @@ require_once __DIR__ . '/php/security.php';
 // Headers de sécurité
 appliquer_headers_securite();
 
+// Vérification du mode maintenance (intercepte les accès au site hors admin)
+verifier_maintenance('site');
+
 // Empêche le cache navigateur — critique pour la sécurité multi-utilisateur
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');

@@ -13,6 +13,9 @@ require_once __DIR__ . '/lettres.php';
 session_start();
 header('Content-Type: application/json');
 
+// Vérification du mode maintenance (bloque les requêtes AJAX hors admin)
+verifier_maintenance('site');
+
 // --- Authentification ---
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);

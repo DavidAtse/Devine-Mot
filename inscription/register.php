@@ -5,6 +5,9 @@ require_once __DIR__ . '/../php/csrf.php';
 require_once __DIR__ . '/../php/security.php';
 appliquer_headers_securite();
 
+// Vérification de la suspension des inscriptions / mode maintenance
+verifier_maintenance('inscriptions');
+
 $conn = db_connect();
 
 $erreur = '';

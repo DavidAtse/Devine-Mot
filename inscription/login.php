@@ -5,6 +5,11 @@ require_once __DIR__ . '/../php/csrf.php';
 require_once __DIR__ . '/../php/security.php';
 appliquer_headers_securite();
 
+// Si le site est en maintenance et qu'il ne s'agit pas d'un accès administrateur explicite (?admin=1)
+if (!isset($_GET['admin']) && !isset($_GET['admin_bypass'])) {
+    verifier_maintenance('site');
+}
+
 $conn = db_connect();
 
 $erreur = '';
@@ -40,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($username === '' || $password === '') {
             $erreur = '❌ Pseudo (ou email) et mot de passe requis.';
         } else {
-            $stmt = $conn->prepare('SELECT id, username, password FROM users WHERE username = ? OR email = ?');
+            $stmt = $conn->prepare('SELECT id, username, password, is_admin FROM users WHERE username = ? OR email = ?');
             $stmt->bind_param('ss', $username, $username);
             $stmt->execute();
             $user = $stmt->get_result()->fetch_assoc();
@@ -49,6 +54,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($user && password_verify($password, $user['password'])) {
                 $_SESSION['user_id']  = $user['id'];
                 $_SESSION['username'] = $user['username'];
+                $_SESSION['is_admin'] = (bool) ($user['is_admin'] ?? false);
+                if (!empty($_SESSION['is_admin'])) {
+                    $_SESSION['admin_bypass'] = true;
+                }
                 $_SESSION['login_attempts'] = 0;
                 session_regenerate_id(true); // Prévenir la fixation de session
                 header('Location: ../index.php');
@@ -97,6 +106,12 @@ $conn->close();
             <img class="logo-img" src="../assets/logo.png" alt="iMots CI - Les mots d'ici, un défi chaque jour" width="240" height="137">
             <p>Connecte-toi pour jouer</p>
         </div>
+
+        <?php if (isset($_GET['admin'])): ?>
+            <div class="msg" style="background:rgba(247,127,0,0.15); border:1px solid var(--orange); color:var(--orange); font-size:0.85rem; padding:10px 14px; border-radius:10px; margin-bottom:16px;">
+                <i class="fa-solid fa-shield-halved"></i> <strong>Espace Équipe Technique</strong> (Site en maintenance)
+            </div>
+        <?php endif; ?>
 
         <?php if ($erreur): ?>
             <div class="msg erreur"><?= htmlspecialchars($erreur) ?></div>
@@ -149,7 +164,14 @@ $conn->close();
         <div class="separator">OU</div>
 
         <div class="card-footer">
-            Pas encore inscrit ? <a href="register.php">Créer un compte 🚀</a>
+            <?php if (defined('MAINTENANCE_MODE') && MAINTENANCE_MODE): ?>
+                <span style="color:rgba(253,248,240,0.6); font-size:0.9rem;">
+                    Inscriptions momentanément suspendues 🚧 <br>
+                    <a href="register.php" style="color:var(--orange); font-weight:700;">Voir l'annonce</a>
+                </span>
+            <?php else: ?>
+                Pas encore inscrit ? <a href="register.php">Créer un compte 🚀</a>
+            <?php endif; ?>
         </div>
     </div>
 
