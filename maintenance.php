@@ -457,11 +457,6 @@ $waUrl = 'https://wa.me/?text=' . rawurlencode($waMsg);
 
     <footer class="page-footer">
         <p>© <?= date('Y') ?> iMots CI 🇨🇮 — Fait avec ❤️ en Côte d'Ivoire</p>
-        <div>
-            <a href="<?= htmlspecialchars($loginAdminUrl) ?>" class="admin-link">
-                <i class="fa-solid fa-shield-halved"></i> Accès équipe technique
-            </a>
-        </div>
     </footer>
 </body>
 </html>
