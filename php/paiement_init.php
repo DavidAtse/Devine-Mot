@@ -1,7 +1,7 @@
 <?php
 /**
  * paiement_init.php — Création d'une transaction d'achat de pièces côté serveur
- * et initialisation du paiement via CinetPay v2 (Wave, Orange Money, Moov, MTN).
+ * et initialisation du paiement via l'API Jèko Africa (Wave, Orange Money, MTN, Moov).
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/csrf.php';
@@ -31,8 +31,15 @@ csrf_check_ajax();
 $packId = (int) ($_POST['pack_id'] ?? 0);
 $moyen  = strtoupper(trim($_POST['moyen_paiement'] ?? ''));
 
-$moyensAutorises = ['WAVE', 'ORANGE_MONEY', 'MOOV_MONEY', 'MTN_MOMO'];
-if ($packId <= 0 || !in_array($moyen, $moyensAutorises, true)) {
+// Correspondance vers les codes paymentMethod officiels de Jèko
+$jekoMethodMap = [
+    'WAVE'         => 'wave',
+    'ORANGE_MONEY' => 'orange',
+    'MTN_MOMO'     => 'mtn',
+    'MOOV_MONEY'   => 'moov',
+];
+
+if ($packId <= 0 || !isset($jekoMethodMap[$moyen])) {
     http_response_code(400);
     echo json_encode(['ok' => false, 'erreur' => 'Pack ou moyen de paiement invalide.']);
     exit;
@@ -54,7 +61,6 @@ if (!$pack) {
     exit;
 }
 
-// Infos joueur
 $stU = $conn->prepare('SELECT username, email, is_admin FROM users WHERE id = ? LIMIT 1');
 $stU->bind_param('i', $userId);
 $stU->execute();
@@ -73,7 +79,7 @@ $reference   = 'IMOTS_' . date('YmdHis') . '_' . $userId . '_' . strtoupper(bin2
 // Enregistrer la transaction en attente côté serveur
 $stIns = $conn->prepare("
     INSERT INTO transactions (reference, user_id, pack_id, coins, montant_fcfa, moyen_paiement, provider, statut)
-    VALUES (?, ?, ?, ?, ?, ?, 'cinetpay', 'en_attente')
+    VALUES (?, ?, ?, ?, ?, ?, 'jeko', 'en_attente')
 ");
 $stIns->bind_param('siiiis', $reference, $userId, $packId, $coins, $montantFcfa, $moyen);
 if (!$stIns->execute()) {
@@ -86,7 +92,7 @@ if (!$stIns->execute()) {
 $payCfg  = charger_config_paiement();
 $baseUrl = url_base_site();
 
-// Si CinetPay n'est pas encore configuré (clés API absentes), bascule propre en mode test
+// Si les clés API Jèko ne sont pas encore configurées, bascule propre en mode test
 if (!$payCfg['configured']) {
     $conn->close();
     echo json_encode([
@@ -98,41 +104,34 @@ if (!$payCfg['configured']) {
         'montant_fcfa' => $montantFcfa,
         'moyen'        => $moyen,
         'can_simulate' => (bool) ($user['is_admin'] ?? false),
-        'message'      => 'Mode Test actif : les clés API CinetPay ne sont pas encore configurées sur le serveur.',
+        'message'      => 'Mode Test actif : les clés API Jèko ne sont pas encore configurées sur le serveur.',
     ]);
     exit;
 }
 
-// Appel API CinetPay v2 (https://api-checkout.cinetpay.com/v2/payment)
+// Appel API Partner Jèko : POST /partner_api/payment_requests
+// Note : amountCents est exprimé en centimes (ex: 100 FCFA = 10000 centimes)
 $payload = [
-    'apikey'              => $payCfg['api_key'],
-    'site_id'             => $payCfg['site_id'],
-    'transaction_id'      => $reference,
-    'amount'              => $montantFcfa,
-    'currency'            => 'XOF',
-    'description'         => "iMots CI - {$pack['nom']} ({$coins} pieces)",
-    'notify_url'          => $baseUrl . '/php/paiement_webhook.php',
-    'return_url'          => $baseUrl . '/?payment_ref=' . rawurlencode($reference),
-    'channels'            => 'MOBILE_MONEY',
-    'lang'                => 'fr',
-    'metadata'            => json_encode([
-        'user_id' => $userId,
-        'pack_id' => $packId,
-        'moyen'   => $moyen,
-    ]),
-    'customer_id'         => (string) $userId,
-    'customer_name'       => $user['username'],
-    'customer_surname'    => $user['username'],
-    'customer_email'      => $user['email'] ?: 'joueur@imots.ci',
-    'customer_country'    => 'CI',
+    'storeId'        => $payCfg['store_id'],
+    'amountCents'    => $montantFcfa * 100,
+    'currency'       => 'XOF',
+    'reference'      => $reference,
+    'paymentDetails' => [
+        'type' => 'redirect',
+        'data' => [
+            'paymentMethod' => $jekoMethodMap[$moyen],
+            'successUrl'    => $baseUrl . '/?payment_ref=' . rawurlencode($reference),
+            'errorUrl'      => $baseUrl . '/?payment_ref=' . rawurlencode($reference) . '&payment_err=1',
+        ],
+    ],
 ];
 
-$resp = cinetpay_post_json('https://api-checkout.cinetpay.com/v2/payment', $payload);
+$resp = jeko_api_request('POST', '/partner_api/payment_requests', $payCfg, $payload);
 $data = $resp['data'] ?? null;
 
-if (!$resp['ok'] || !is_array($data) || (($data['code'] ?? '') !== '201') || empty($data['data']['payment_url'])) {
-    $errMsg = $data['message'] ?? $data['description'] ?? ($resp['error'] ?? 'Erreur de communication avec CinetPay.');
-    error_log('[iMots][CinetPay init] Echec ref=' . $reference . ' : ' . json_encode($resp));
+if (!$resp['ok'] || !is_array($data) || empty($data['redirectUrl'])) {
+    $errMsg = $data['message'] ?? $data['error'] ?? ($resp['error'] ?? 'Erreur de communication avec Jèko.');
+    error_log('[iMots][Jeko init] Echec ref=' . $reference . ' : ' . json_encode($resp));
 
     $stFail = $conn->prepare("UPDATE transactions SET statut = 'echoue', raw_webhook = ? WHERE reference = ?");
     $rawErr = substr((string) ($resp['raw'] ?? $errMsg), 0, 2000);
@@ -143,17 +142,17 @@ if (!$resp['ok'] || !is_array($data) || (($data['code'] ?? '') !== '201') || emp
     http_response_code(502);
     echo json_encode([
         'ok'     => false,
-        'erreur' => 'Impossible d\'ouvrir le paiement CinetPay : ' . $errMsg,
+        'erreur' => 'Impossible d\'ouvrir le paiement Jèko : ' . $errMsg,
     ]);
     exit;
 }
 
-$paymentUrl   = (string) $data['data']['payment_url'];
-$paymentToken = (string) ($data['data']['payment_token'] ?? '');
+$redirectUrl  = (string) $data['redirectUrl'];
+$providerTxId = (string) ($data['id'] ?? '');
 
-if ($paymentToken !== '') {
+if ($providerTxId !== '') {
     $stTok = $conn->prepare('UPDATE transactions SET provider_tx_id = ? WHERE reference = ?');
-    $stTok->bind_param('ss', $paymentToken, $reference);
+    $stTok->bind_param('ss', $providerTxId, $reference);
     $stTok->execute();
 }
 
@@ -163,7 +162,7 @@ echo json_encode([
     'ok'           => true,
     'mode'         => 'live',
     'reference'    => $reference,
-    'payment_url'  => $paymentUrl,
+    'payment_url'  => $redirectUrl,
     'montant_fcfa' => $montantFcfa,
     'coins'        => $coins,
 ]);

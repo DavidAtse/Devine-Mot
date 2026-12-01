@@ -473,7 +473,7 @@ $conn->close();
             </div>
 
             <p class="shop-secure-note">
-                <i class="fa-solid fa-shield-halved"></i> Paiement 100% sécurisé via CinetPay Côte d'Ivoire · Crédit instantané après confirmation
+                <i class="fa-solid fa-shield-halved"></i> Paiement 100% sécurisé via Jèko Africa · Crédit instantané après confirmation
             </p>
         </div>
     </div>

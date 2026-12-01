@@ -1394,14 +1394,14 @@ async function lancerPaiementPack() {
         }
 
         if (data.mode === "live" && data.payment_url) {
-            _setShopFeedback("Redirection vers la page sécurisée CinetPay…", "ok");
+            _setShopFeedback("Redirection vers la page sécurisée Jèko…", "ok");
             window.location.href = data.payment_url;
             return;
         }
 
         // Mode Test (clés API pas encore branchées)
         _lastTestRef = data.reference;
-        _setShopFeedback(`Transaction créée (${data.reference}) — Mode Test CinetPay actif.`, "info");
+        _setShopFeedback(`Transaction créée (${data.reference}) — Mode Test Jèko actif.`, "info");
         const simWrap = document.getElementById("shopTestSimulateWrap");
         const simMsg  = document.getElementById("shopTestMsg");
         if (data.can_simulate && simWrap && simMsg) {

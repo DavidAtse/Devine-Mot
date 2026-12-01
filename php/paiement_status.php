@@ -1,8 +1,8 @@
 <?php
 /**
- * paiement_status.php — Vérification du statut d'une transaction d'achat de pièces.
+ * paiement_status.php — Vérification du statut d'une transaction d'achat de pièces (Jèko).
  *
- * GET  ?ref=... : retourne le statut de la transaction (avec fallback check CinetPay si live).
+ * GET  ?ref=... : retourne le statut de la transaction (et interroge Jèko si en_attente).
  * POST ref=... & action=simulate_test : (ADMIN UNIQUEMENT et uniquement si mode test actif)
  *      simule la confirmation du webhook pour tester le crédit de pièces sans débiter.
  */
@@ -43,7 +43,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    // Strictement réservé à l'admin ET uniquement quand le mode test est actif
     $stAdm = $conn->prepare('SELECT is_admin FROM users WHERE id = ? LIMIT 1');
     $stAdm->bind_param('i', $userId);
     $stAdm->execute();
@@ -78,8 +77,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
-        $now = date('Y-m-d H:i:s');
-        $raw = json_encode(['simulated_by_admin' => true, 'at' => $now]);
+        $now  = date('Y-m-d H:i:s');
+        $raw  = json_encode(['simulated_by_admin' => true, 'at' => $now]);
         $txId = (int) $tx['id'];
         $stUpd = $conn->prepare("UPDATE transactions SET statut = 'paye', paid_at = ?, raw_webhook = ? WHERE id = ?");
         $stUpd->bind_param('ssi', $now, $raw, $txId);
@@ -116,7 +115,7 @@ if ($reference === '') {
     exit;
 }
 
-$st = $conn->prepare('SELECT id, reference, coins, montant_fcfa, moyen_paiement, statut FROM transactions WHERE reference = ? AND user_id = ? LIMIT 1');
+$st = $conn->prepare('SELECT id, reference, provider_tx_id, coins, montant_fcfa, moyen_paiement, statut FROM transactions WHERE reference = ? AND user_id = ? LIMIT 1');
 $st->bind_param('si', $reference, $userId);
 $st->execute();
 $tx = $st->get_result()->fetch_assoc();
@@ -128,20 +127,12 @@ if (!$tx) {
     exit;
 }
 
-// Si toujours en attente et CinetPay configuré, on vérifie directement auprès de CinetPay
-if ($tx['statut'] === 'en_attente' && $payCfg['configured']) {
-    $checkResp = cinetpay_post_json('https://api-checkout.cinetpay.com/v2/payment/check', [
-        'apikey'         => $payCfg['api_key'],
-        'site_id'        => $payCfg['site_id'],
-        'transaction_id' => $reference,
-    ]);
+// Fallback vérification directe auprès de l'API Jèko si toujours en attente
+if ($tx['statut'] === 'en_attente' && $payCfg['configured'] && !empty($tx['provider_tx_id'])) {
+    $checkResp = jeko_api_request('GET', '/partner_api/payment_requests/' . rawurlencode($tx['provider_tx_id']), $payCfg);
     if ($checkResp['ok'] && is_array($checkResp['data'])) {
-        $code   = (string) ($checkResp['data']['code'] ?? '');
-        $status = strtoupper((string) ($checkResp['data']['data']['status'] ?? ''));
-        $amt    = (int) ($checkResp['data']['data']['amount'] ?? 0);
-        $curr   = strtoupper((string) ($checkResp['data']['data']['currency'] ?? 'XOF'));
-
-        if ($code === '00' && $status === 'ACCEPTED' && $curr === 'XOF' && $amt >= (int) $tx['montant_fcfa']) {
+        $stJeko = strtolower((string) ($checkResp['data']['status'] ?? ''));
+        if (in_array($stJeko, ['success', 'successful', 'paid', 'completed', 'succeeded'], true)) {
             $conn->begin_transaction();
             try {
                 $stLock = $conn->prepare('SELECT id, coins, statut FROM transactions WHERE reference = ? FOR UPDATE');
@@ -149,8 +140,8 @@ if ($tx['statut'] === 'en_attente' && $payCfg['configured']) {
                 $stLock->execute();
                 $locked = $stLock->get_result()->fetch_assoc();
                 if ($locked && $locked['statut'] !== 'paye') {
-                    $now = date('Y-m-d H:i:s');
-                    $raw = substr(json_encode($checkResp['data']), 0, 4000);
+                    $now  = date('Y-m-d H:i:s');
+                    $raw  = substr(json_encode($checkResp['data']), 0, 4000);
                     $txId = (int) $locked['id'];
                     $stUpd = $conn->prepare("UPDATE transactions SET statut = 'paye', paid_at = ?, raw_webhook = ? WHERE id = ?");
                     $stUpd->bind_param('ssi', $now, $raw, $txId);

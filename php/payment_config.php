@@ -1,27 +1,29 @@
 <?php
 /**
- * payment_config.php — Configuration CinetPay (Côte d'Ivoire : Wave, Orange Money, Moov, MTN).
+ * payment_config.php — Configuration Jèko Africa (Côte d'Ivoire : Wave, Orange Money, MTN, Moov).
  *
  * Les clés API ne doivent JAMAIS être commitées dans Git.
  * En production (Alwaysdata), crée le fichier hors-webroot `/home/davedev/env_payment.php` :
  *
  * <?php
  * return [
- *     'CINETPAY_API_KEY'    => 'TA_CLE_API_CINETPAY',
- *     'CINETPAY_SITE_ID'    => 'TON_SITE_ID_CINETPAY',
- *     'CINETPAY_SECRET_KEY' => 'TON_SECRET_HMAC_CINETPAY',
- *     'CINETPAY_TEST_MODE'  => false, // true pour tester sans débiter
+ *     'JEKO_STORE_ID'       => 'TON_STORE_ID_JEKO',
+ *     'JEKO_API_KEY'        => 'TA_CLE_API_JEKO',
+ *     'JEKO_API_KEY_ID'     => 'TON_API_KEY_ID_JEKO',
+ *     'JEKO_WEBHOOK_SECRET' => 'TON_SECRET_WEBHOOK_JEKO',
+ *     'JEKO_TEST_MODE'      => false, // true pour tester sans débiter
  * ];
  *
- * Ou définis les variables d'environnement CINETPAY_API_KEY, CINETPAY_SITE_ID, CINETPAY_SECRET_KEY.
+ * Ou définis les variables d'environnement correspondantes.
  */
 
 function charger_config_paiement(): array {
     $cfg = [
-        'api_key'    => getenv('CINETPAY_API_KEY') ?: '',
-        'site_id'    => getenv('CINETPAY_SITE_ID') ?: '',
-        'secret_key' => getenv('CINETPAY_SECRET_KEY') ?: '',
-        'test_mode'  => null,
+        'store_id'       => getenv('JEKO_STORE_ID') ?: '',
+        'api_key'        => getenv('JEKO_API_KEY') ?: '',
+        'api_key_id'     => getenv('JEKO_API_KEY_ID') ?: '',
+        'webhook_secret' => getenv('JEKO_WEBHOOK_SECRET') ?: '',
+        'test_mode'      => null,
     ];
 
     $homeDir = getenv('HOME') ?: (is_dir('/home/davedev') ? '/home/davedev' : '');
@@ -35,34 +37,37 @@ function charger_config_paiement(): array {
         if ($file && file_exists($file)) {
             $loaded = require $file;
             if (is_array($loaded)) {
-                if ($cfg['api_key'] === '' && !empty($loaded['CINETPAY_API_KEY'])) {
-                    $cfg['api_key'] = (string) $loaded['CINETPAY_API_KEY'];
+                if ($cfg['store_id'] === '' && !empty($loaded['JEKO_STORE_ID'])) {
+                    $cfg['store_id'] = (string) $loaded['JEKO_STORE_ID'];
                 }
-                if ($cfg['site_id'] === '' && !empty($loaded['CINETPAY_SITE_ID'])) {
-                    $cfg['site_id'] = (string) $loaded['CINETPAY_SITE_ID'];
+                if ($cfg['api_key'] === '' && !empty($loaded['JEKO_API_KEY'])) {
+                    $cfg['api_key'] = (string) $loaded['JEKO_API_KEY'];
                 }
-                if ($cfg['secret_key'] === '' && !empty($loaded['CINETPAY_SECRET_KEY'])) {
-                    $cfg['secret_key'] = (string) $loaded['CINETPAY_SECRET_KEY'];
+                if ($cfg['api_key_id'] === '' && !empty($loaded['JEKO_API_KEY_ID'])) {
+                    $cfg['api_key_id'] = (string) $loaded['JEKO_API_KEY_ID'];
                 }
-                if (array_key_exists('CINETPAY_TEST_MODE', $loaded)) {
-                    $cfg['test_mode'] = (bool) $loaded['CINETPAY_TEST_MODE'];
+                if ($cfg['webhook_secret'] === '' && !empty($loaded['JEKO_WEBHOOK_SECRET'])) {
+                    $cfg['webhook_secret'] = (string) $loaded['JEKO_WEBHOOK_SECRET'];
+                }
+                if (array_key_exists('JEKO_TEST_MODE', $loaded)) {
+                    $cfg['test_mode'] = (bool) $loaded['JEKO_TEST_MODE'];
                 }
             }
             break;
         }
     }
 
-    // Si les clés API ne sont pas encore configurées, activer automatiquement le mode test/sandbox
+    $cfg['configured'] = ($cfg['store_id'] !== '' && $cfg['api_key'] !== '' && $cfg['api_key_id'] !== '');
+
     if ($cfg['test_mode'] === null) {
-        $envTest = getenv('CINETPAY_TEST_MODE');
+        $envTest = getenv('JEKO_TEST_MODE');
         if ($envTest !== false) {
             $cfg['test_mode'] = filter_var($envTest, FILTER_VALIDATE_BOOLEAN);
         } else {
-            $cfg['test_mode'] = ($cfg['api_key'] === '' || $cfg['site_id'] === '');
+            $cfg['test_mode'] = !$cfg['configured'];
         }
     }
 
-    $cfg['configured'] = ($cfg['api_key'] !== '' && $cfg['site_id'] !== '');
     return $cfg;
 }
 
@@ -80,22 +85,30 @@ function url_base_site(): string {
 }
 
 /**
- * Appel HTTP POST JSON vers l'API CinetPay v2.
+ * Appel HTTP vers l'API Partner Jèko (https://api.jeko.africa).
  */
-function cinetpay_post_json(string $url, array $payload): array {
-    $json = json_encode($payload);
+function jeko_api_request(string $method, string $path, array $cfg, ?array $payload = null): array {
+    $url     = 'https://api.jeko.africa' . $path;
+    $headers = [
+        'X-API-KEY: ' . $cfg['api_key'],
+        'X-API-KEY-ID: ' . $cfg['api_key_id'],
+        'Content-Type: application/json',
+        'Accept: application/json',
+    ];
+    $json = ($payload !== null) ? json_encode($payload) : null;
+
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $json,
+        $opts = [
+            CURLOPT_CUSTOMREQUEST  => strtoupper($method),
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT        => 20,
-            CURLOPT_HTTPHEADER     => [
-                'Content-Type: application/json',
-                'Accept: application/json',
-            ],
-        ]);
+            CURLOPT_HTTPHEADER     => $headers,
+        ];
+        if ($json !== null) {
+            $opts[CURLOPT_POSTFIELDS] = $json;
+        }
+        curl_setopt_array($ch, $opts);
         $resp = curl_exec($ch);
         $err  = curl_error($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -104,14 +117,19 @@ function cinetpay_post_json(string $url, array $payload): array {
             return ['ok' => false, 'http_code' => $code, 'error' => $err ?: 'Erreur cURL'];
         }
         $decoded = json_decode($resp, true);
-        return ['ok' => is_array($decoded), 'http_code' => $code, 'data' => $decoded, 'raw' => $resp];
+        return [
+            'ok'        => ($code >= 200 && $code < 300 && is_array($decoded)),
+            'http_code' => $code,
+            'data'      => $decoded,
+            'raw'       => $resp,
+        ];
     }
 
     $ctx = stream_context_create([
         'http' => [
-            'method'        => 'POST',
-            'header'        => "Content-Type: application/json\r\nAccept: application/json\r\n",
-            'content'       => $json,
+            'method'        => strtoupper($method),
+            'header'        => implode("\r\n", $headers) . "\r\n",
+            'content'       => $json ?? '',
             'timeout'       => 20,
             'ignore_errors' => true,
         ],
