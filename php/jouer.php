@@ -59,16 +59,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $pRow = $stmtP->get_result()->fetch_assoc();
     $estPartenaire = $pRow ? (bool)$pRow['est_partenaire'] : false;
 
+    // Solde pièces, série et indices déjà achetés sur ce créneau
+    $stU = $conn->prepare('SELECT coins, streak_jours FROM users WHERE id = ?');
+    $stU->bind_param('i', $userId);
+    $stU->execute();
+    $uRow = $stU->get_result()->fetch_assoc();
+    $coins       = $uRow ? (int)$uRow['coins'] : 0;
+    $streakJours = $uRow ? (int)$uRow['streak_jours'] : 0;
+
+    $indicesLettres = [];
+    $indiceDef      = null;
+    $stI = $conn->prepare('SELECT type_indice, position_lettre, valeur FROM indices_utilises WHERE user_id = ? AND date_jour = ? AND creneau = ? ORDER BY id ASC');
+    $stI->bind_param('isi', $userId, $aujourdhui, $creneau);
+    $stI->execute();
+    $resI = $stI->get_result();
+    while ($rowI = $resI->fetch_assoc()) {
+        if ($rowI['type_indice'] === 'lettre' && $rowI['position_lettre'] !== null) {
+            $indicesLettres[(string)$rowI['position_lettre']] = $rowI['valeur'];
+        } elseif ($rowI['type_indice'] === 'definition') {
+            $indiceDef = $rowI['valeur'];
+        }
+    }
+
     $conn->close();
     echo json_encode([
-        'longueur'       => $longueur,
-        'deja_gagne'     => $dejaGagne,
-        'tentatives'     => $scoreRow ? (int)$scoreRow['tentatives'] : 0,
-        'mot'            => $dejaGagne ? $motDuJour : null,
-        'definition'     => $definition,
-        'creneau'        => $creneau,
-        'fin_dans'       => creneau_secondes_restantes(),
-        'est_partenaire' => $estPartenaire,
+        'longueur'          => $longueur,
+        'deja_gagne'        => $dejaGagne,
+        'tentatives'        => $scoreRow ? (int)$scoreRow['tentatives'] : 0,
+        'mot'               => $dejaGagne ? $motDuJour : null,
+        'definition'        => $definition,
+        'creneau'           => $creneau,
+        'fin_dans'          => creneau_secondes_restantes(),
+        'est_partenaire'    => $estPartenaire,
+        'coins'             => $coins,
+        'streak_jours'      => $streakJours,
+        'indices_lettres'   => (object)$indicesLettres,
+        'indice_definition' => $indiceDef,
     ]);
     exit;
 }
@@ -156,20 +182,22 @@ if ($gagne) {
     $score        = min(99.0, $rawScore);
 }
 
-// 3. Emoji
-if      ($gagne)        $emoji = '🥳';
-elseif ($score >= 80)   $emoji = '😮';
-elseif ($score >= 60)   $emoji = '🔥';
-elseif ($score >= 40)   $emoji = '🥵';
-elseif ($score >= 20)   $emoji = '😎';
-elseif ($score > 0)     $emoji = '🥶';
-else                    $emoji = '🧊';
+// 3. Emoji (nouvelle échelle 4 tranches + 100%)
+// 0–24 : 🥶 | 25–49 : 🌤️ | 50–74 : 🥵 | 75–99 : 🔥 | 100 : 🎉
+if      ($gagne)        $emoji = '🎉';
+elseif ($score >= 75)   $emoji = '🔥';
+elseif ($score >= 50)   $emoji = '🥵';
+elseif ($score >= 25)   $emoji = '🌤️';
+else                    $emoji = '🥶';
 
 // ============================================================
-// SCORE EN BASE (uniquement si gagné, une fois par jour)
+// SCORE & RÉCOMPENSES PIÈCES EN BASE (uniquement si gagné, une fois par créneau)
 // ============================================================
-$userId     = (int) $_SESSION['user_id'];
-$tentatives = max(1, (int) ($_POST['tentatives'] ?? 1));
+$userId      = (int) $_SESSION['user_id'];
+$tentatives  = max(1, (int) ($_POST['tentatives'] ?? 1));
+$coinsGagnes = 0;
+$bonusSerie  = 0;
+$streakJours = 0;
 
 if ($gagne) {
     $chk = $conn->prepare('SELECT id FROM scores WHERE user_id = ? AND date_jour = ? AND creneau = ?');
@@ -180,7 +208,44 @@ if ($gagne) {
         $ins = $conn->prepare('INSERT INTO scores (user_id, date_jour, creneau, tentatives, trouve, created_at) VALUES (?, ?, ?, ?, 1, ?)');
         $ins->bind_param('isiis', $userId, $aujourdhui, $creneau, $tentatives, $maintenant);
         $ins->execute();
+
+        // 1. Gain de base pour avoir trouvé le mot
+        $coinsGagnes = COINS_REWARD_VICTOIRE;
+        modifier_pieces($conn, $userId, $coinsGagnes, 'victoire_mot', "{$aujourdhui}_c{$creneau}");
+
+        // 2. Calcul de la série de jours consécutifs (une fois par jour)
+        $stU = $conn->prepare('SELECT streak_jours, last_win_date FROM users WHERE id = ?');
+        $stU->bind_param('i', $userId);
+        $stU->execute();
+        $uRow = $stU->get_result()->fetch_assoc();
+        $oldStreak   = $uRow ? (int)$uRow['streak_jours'] : 0;
+        $lastWinDate = $uRow ? $uRow['last_win_date'] : null;
+        $hier        = date('Y-m-d', strtotime('-1 day'));
+
+        if ($lastWinDate !== $aujourdhui) {
+            if ($lastWinDate === $hier) {
+                $streakJours = $oldStreak + 1;
+                $bonusSerie  = min(COINS_STREAK_MAX, $streakJours * COINS_STREAK_STEP);
+                modifier_pieces($conn, $userId, $bonusSerie, 'bonus_serie', "streak_{$streakJours}_{$aujourdhui}");
+            } else {
+                $streakJours = 1;
+            }
+            $updS = $conn->prepare('UPDATE users SET streak_jours = ?, last_win_date = ? WHERE id = ?');
+            $updS->bind_param('isi', $streakJours, $aujourdhui, $userId);
+            $updS->execute();
+        } else {
+            $streakJours = max(1, $oldStreak);
+        }
     }
+}
+
+$soldeActuel = obtenir_solde_pieces($conn, $userId);
+if ($streakJours === 0) {
+    $stS = $conn->prepare('SELECT streak_jours FROM users WHERE id = ?');
+    $stS->bind_param('i', $userId);
+    $stS->execute();
+    $sRow = $stS->get_result()->fetch_assoc();
+    $streakJours = $sRow ? (int)$sRow['streak_jours'] : 0;
 }
 
 // Définition du mot (uniquement si gagné)
@@ -215,6 +280,10 @@ echo json_encode([
     'est_partenaire'  => $estPartenairePost,
     'lettresTrouvees' => $lettresTrouvees,
     'mot_correct'     => $gagne ? $motDuJour : null,
+    'coins'           => $soldeActuel,
+    'coins_gagnes'    => $coinsGagnes,
+    'bonus_serie'     => $bonusSerie,
+    'streak_jours'    => $streakJours,
 ]);
 
 // ============================================================

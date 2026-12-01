@@ -10,6 +10,9 @@
 *.env
 .env.local
 .env.production
+env_payment.php
+env_payment.local.php
+env_db.php
 
 # Données d'export de la base (peuvent contenir des mots de passe hashés)
 railway_import.sql

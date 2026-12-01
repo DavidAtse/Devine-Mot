@@ -22,14 +22,32 @@ if (!isset($_SESSION['user_id'])) {
 
 $conn   = db_connect();
 $userId = (int) $_SESSION['user_id'];
-$stmt   = $conn->prepare('SELECT username, is_admin FROM users WHERE id = ?');
+$stmt   = $conn->prepare('SELECT username, is_admin, coins, streak_jours FROM users WHERE id = ?');
 $stmt->bind_param('i', $userId);
 $stmt->execute();
-$user      = $stmt->get_result()->fetch_assoc();
-$username  = htmlspecialchars($user['username'] ?? 'Joueur');
-$isAdmin   = (bool) ($user['is_admin'] ?? false);
-$csrfToken = csrf_token();
-$jourNum   = jour_numero();
+$user        = $stmt->get_result()->fetch_assoc();
+$username    = htmlspecialchars($user['username'] ?? 'Joueur');
+$isAdmin     = (bool) ($user['is_admin'] ?? false);
+$userCoins   = (int) ($user['coins'] ?? 0);
+$userStreak  = (int) ($user['streak_jours'] ?? 0);
+$csrfToken   = csrf_token();
+$jourNum     = jour_numero();
+
+// Packs de pièces actifs pour la boutique
+$coinPacks = [];
+$resPacks = $conn->query('SELECT id, code, nom, coins, prix_fcfa, badge FROM coin_packs WHERE actif = 1 ORDER BY ordre ASC, prix_fcfa ASC');
+if ($resPacks) {
+    while ($p = $resPacks->fetch_assoc()) {
+        $coinPacks[] = [
+            'id'        => (int) $p['id'],
+            'code'      => $p['code'],
+            'nom'       => $p['nom'],
+            'coins'     => (int) $p['coins'],
+            'prix_fcfa' => (int) $p['prix_fcfa'],
+            'badge'     => $p['badge'],
+        ];
+    }
+}
 
 // Lien de paiement (Jeko / Mobile Money / Wave)
 $payment_link = getenv('PAYMENT_LINK') ?: getenv('JEKO_PAYMENT_LINK') ?: getenv('WAVE_PAYMENT_LINK') ?: 'https://pay.jeko.africa/pl/de22040e-0dc4-4558-870a-d08a4ffa8f79';
@@ -83,7 +101,7 @@ $conn->close();
     <meta name="application-name"              content="iMots CI">
 
     <!-- ===== Styles ===== -->
-    <link rel="stylesheet" href="style/main.css?v=20261015">
+    <link rel="stylesheet" href="style/main.css?v=20261201">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -141,25 +159,30 @@ $conn->close();
             <div class="instruction">
                 <h3>Jour n°<?= $jourNum + 1 ?> · Mot <?= creneau_actuel() + 1 ?>/4 (<?= creneau_libelle(creneau_actuel()) ?>)</h3>
 
-                <p>🥶🥶🥶🥶🥶🥶🥶🥶🥶</p>
+                <p>🥶 → 🌤️ → 🥵 → 🔥 → 🎉</p>
                 <h3>ÉCHELLE DE TEMPÉRATURE</h3>
                 <table>
                     <thead>
                         <tr id="en-tete">
                             <th>%</th>
                             <th>Niveau</th>
+                            <th>Température</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr><td>100</td>  <td>🥳</td></tr>
-                        <tr><td>80–99</td><td>😮</td></tr>
-                        <tr><td>60–79</td><td>🔥</td></tr>
-                        <tr><td>40–59</td><td>🥵</td></tr>
-                        <tr><td>20–39</td><td>😎</td></tr>
-                        <tr><td>1–19</td> <td>🥶</td></tr>
-                        <tr><td>0</td>    <td>🧊</td></tr>
+                        <tr class="tier-row tier-100"><td>100</td>   <td>🎉</td><td>Trouvé !</td></tr>
+                        <tr class="tier-row tier-75"><td>75–99</td>  <td>🔥</td><td>Brûlant</td></tr>
+                        <tr class="tier-row tier-50"><td>50–74</td>  <td>🥵</td><td>Chaud</td></tr>
+                        <tr class="tier-row tier-25"><td>25–49</td>  <td>🌤️</td><td>Tiède</td></tr>
+                        <tr class="tier-row tier-0"><td>0–24</td>    <td>🥶</td><td>Glacial</td></tr>
                     </tbody>
                 </table>
+                <div class="coins-sidebar-info">
+                    <strong>🪙 Pièces & Bonus</strong>
+                    <span>🏆 Mot trouvé : <b>+<?= COINS_REWARD_VICTOIRE ?> 🪙</b></span>
+                    <span>🔥 Série quotidienne : <b>+<?= COINS_STREAK_STEP ?> à +<?= COINS_STREAK_MAX ?> 🪙</b></span>
+                    <span>🎁 Inscription : <b>+<?= COINS_BONUS_INSCRIPTION ?> 🪙</b></span>
+                </div>
                 <p>Bonne chance ! 💪</p>
             </div>
         </div>
@@ -170,7 +193,17 @@ $conn->close();
                 <img class="logo-img" src="assets/logo.png" alt="iMots CI - Les mots d'ici, un défi chaque jour" width="260" height="149">
                 <p>Trouvez le mot secret du jour !</p>
                 <p id="countdown"></p>
-                <span class="bienvenue">👋 <?= $username ?></span>
+                <div class="player-status-bar">
+                    <span class="bienvenue">👋 <?= $username ?></span>
+                    <button type="button" id="coinBadgeBtn" class="coin-badge" onclick="ouvrirBoutique()" title="Voir la boutique de pièces">
+                        <span class="coin-icon">🪙</span>
+                        <span id="coinBalance"><?= $userCoins ?></span>
+                        <span class="coin-plus">+</span>
+                    </button>
+                    <span id="streakBadge" class="streak-badge" <?= $userStreak > 0 ? '' : 'style="display:none;"' ?> title="Série de jours consécutifs">
+                        🔥 <span id="streakCount"><?= $userStreak ?></span>j
+                    </span>
+                </div>
             </header>
 
             <!-- Tuiles indices : longueur + lettres confirmées -->
@@ -179,6 +212,66 @@ $conn->close();
                     <!-- Générées par JS après fetch de la longueur -->
                 </div>
                 <p class="tuiles-hint">Les lettres <span style="color:#22c55e">vertes</span> sont à la bonne position</p>
+
+                <!-- Barre d'indices (payables en pièces côté serveur) -->
+                <div class="hints-bar" id="hintsBar">
+                    <button type="button" id="btnHintLettre" class="btn-hint" onclick="acheterIndice('lettre')">
+                        <span class="btn-hint-ico">💡</span>
+                        <span>Révéler 1 lettre</span>
+                        <span class="btn-hint-cost"><?= COINS_COST_LETTRE ?> 🪙</span>
+                    </button>
+                    <button type="button" id="btnHintDef" class="btn-hint btn-hint-def" onclick="acheterIndice('definition')">
+                        <span class="btn-hint-ico">📖</span>
+                        <span>Indice définition</span>
+                        <span class="btn-hint-cost"><?= COINS_COST_DEFINITION ?> 🪙</span>
+                    </button>
+                    <button type="button" id="btnOpenShopInline" class="btn-hint btn-hint-shop" onclick="ouvrirBoutique()">
+                        <span class="btn-hint-ico">🛒</span>
+                        <span>Boutique</span>
+                    </button>
+                </div>
+
+                <!-- Encart indice de définition (affiché dès achat ou reload) -->
+                <div id="hintDefBox" class="hint-def-box" style="display:none;">
+                    <span class="hint-def-tag">📖 Indice définition</span>
+                    <p id="hintDefText"></p>
+                </div>
+
+                <!-- Rappel clair quand le joueur n'a plus assez de pièces -->
+                <div id="lowCoinsAlert" class="low-coins-alert" <?= $userCoins < COINS_COST_LETTRE ? '' : 'style="display:none;"' ?>>
+                    <div class="low-coins-text">
+                        <span>🪙</span>
+                        <span id="lowCoinsMsg">Tu n'as plus assez de pièces pour les indices ! Recharge dès 100 FCFA.</span>
+                    </div>
+                    <button type="button" class="btn-buy-coins-cta" onclick="ouvrirBoutique()">
+                        🛒 Acheter des pièces
+                    </button>
+                </div>
+            </div>
+
+            <!-- NOUVELLE JAUGE DE TEMPÉRATURE HORIZONTALE -->
+            <div class="temp-gauge-wrap" id="tempGaugeWrap" aria-label="Jauge de température">
+                <div class="temp-gauge-header">
+                    <span class="temp-gauge-title">🌡️ Température du dernier essai</span>
+                    <span class="temp-gauge-readout">
+                        <span id="tempEmoji" class="temp-emoji-main">🥶</span>
+                        <span id="tempLabel" class="temp-label-main">En attente…</span>
+                        <strong id="tempPercent" class="temp-percent-main">0%</strong>
+                    </span>
+                </div>
+                <div class="temp-gauge-track">
+                    <div class="temp-gauge-fill" id="tempGaugeFill"></div>
+                    <div class="temp-gauge-cursor" id="tempGaugeCursor" style="left: 0%;">
+                        <span class="temp-cursor-emoji" id="tempCursorEmoji">🥶</span>
+                    </div>
+                </div>
+                <div class="temp-gauge-ticks">
+                    <span>0% 🥶</span>
+                    <span>25% 🌤️</span>
+                    <span>50% 🥵</span>
+                    <span>75% 🔥</span>
+                    <span>100% 🎉</span>
+                </div>
             </div>
 
             <!-- Zone input -->
@@ -302,7 +395,89 @@ $conn->close();
                 </div>
             </div>
 
-    <!-- MODAL SOUTENIR (Dons) -->
+    <!-- MODAL BOUTIQUE DE PIÈCES (Wave, Orange Money, MTN, Moov via CinetPay) -->
+    <div class="modal" id="shopModal">
+        <div class="modal-content shop-modal-content">
+            <span class="close" data-close="shopModal">&times;</span>
+            <div class="shop-header">
+                <div class="shop-title-row">
+                    <span class="shop-icon">🪙</span>
+                    <div>
+                        <h3>Boutique iMots CI</h3>
+                        <p class="shop-subtitle">Achète des pièces pour débloquer des indices</p>
+                    </div>
+                </div>
+                <div class="shop-balance-pill">
+                    Ton solde : <strong id="shopModalBalance"><?= $userCoins ?></strong> 🪙
+                </div>
+            </div>
+
+            <!-- 1. Choix du pack (100 à 300 FCFA) -->
+            <div class="shop-section-label">1. Choisis ton pack de pièces</div>
+            <div class="shop-packs-grid" id="shopPacksGrid">
+                <?php foreach ($coinPacks as $idx => $pk): ?>
+                <button
+                    type="button"
+                    class="shop-pack-card <?= $idx === 1 ? 'selected' : '' ?>"
+                    data-pack-id="<?= (int) $pk['id'] ?>"
+                    data-pack-coins="<?= (int) $pk['coins'] ?>"
+                    data-pack-prix="<?= (int) $pk['prix_fcfa'] ?>"
+                    data-pack-nom="<?= htmlspecialchars($pk['nom']) ?>"
+                >
+                    <?php if (!empty($pk['badge'])): ?>
+                        <span class="pack-badge"><?= htmlspecialchars($pk['badge']) ?></span>
+                    <?php endif; ?>
+                    <div class="pack-coins">🪙 <?= (int) $pk['coins'] ?></div>
+                    <div class="pack-name"><?= htmlspecialchars($pk['nom']) ?></div>
+                    <div class="pack-price"><?= number_format((int) $pk['prix_fcfa'], 0, ',', ' ') ?> FCFA</div>
+                </button>
+                <?php endforeach; ?>
+            </div>
+
+            <!-- 2. Choix du moyen de paiement Mobile Money CI -->
+            <div class="shop-section-label">2. Choisis ton moyen de paiement</div>
+            <div class="shop-methods-grid" id="shopMethodsGrid">
+                <button type="button" class="pay-method-btn selected" data-method="WAVE">
+                    <span class="pm-logo pm-wave">🌊</span>
+                    <span class="pm-name">Wave</span>
+                </button>
+                <button type="button" class="pay-method-btn" data-method="ORANGE_MONEY">
+                    <span class="pm-logo pm-orange">🍊</span>
+                    <span class="pm-name">Orange Money</span>
+                </button>
+                <button type="button" class="pay-method-btn" data-method="MTN_MOMO">
+                    <span class="pm-logo pm-mtn">🟡</span>
+                    <span class="pm-name">MTN MoMo</span>
+                </button>
+                <button type="button" class="pay-method-btn" data-method="MOOV_MONEY">
+                    <span class="pm-logo pm-moov">🔵</span>
+                    <span class="pm-name">Moov Money</span>
+                </button>
+            </div>
+
+            <!-- Feedback / Statut paiement -->
+            <div id="shopFeedback" class="shop-feedback" style="display:none;"></div>
+
+            <!-- Bouton Payer -->
+            <button type="button" id="btnBuyPack" class="btn-shop-pay">
+                <i class="fa-solid fa-lock"></i>
+                <span id="btnBuyPackLabel">Payer 200 FCFA avec Wave</span>
+            </button>
+
+            <!-- Zone simulation mode test (affichée uniquement en mode test admin) -->
+            <div id="shopTestSimulateWrap" class="shop-test-box" style="display:none;">
+                <p id="shopTestMsg"></p>
+                <button type="button" id="btnSimulatePay" class="btn-shop-simulate">
+                    ✅ Simuler paiement réussi (Mode Test Admin)
+                </button>
+            </div>
+
+            <p class="shop-secure-note">
+                <i class="fa-solid fa-shield-halved"></i> Paiement 100% sécurisé via CinetPay Côte d'Ivoire · Crédit instantané après confirmation
+            </p>
+        </div>
+    </div>
+
     <!-- MODAL SOUTENIR (Dons) -->
     <div class="modal" id="donateModal">
         <div class="modal-content def-modal-content" style="max-width: 440px;">
@@ -381,8 +556,17 @@ $conn->close();
         window.BASE_PATH  = <?= json_encode(rtrim(dirname($_SERVER['SCRIPT_NAME']), '/')) ?>;
         window.CRENEAU           = <?= creneau_actuel() ?>;
         window.PROCHAIN_MOT_DANS = <?= creneau_secondes_restantes() ?>;
+
+        // Système de pièces, indices & boutique
+        window.initialCoins  = <?= (int) $userCoins ?>;
+        window.initialStreak = <?= (int) $userStreak ?>;
+        window.coinCosts     = {
+            lettre: <?= (int) COINS_COST_LETTRE ?>,
+            definition: <?= (int) COINS_COST_DEFINITION ?>
+        };
+        window.coinPacks     = <?= json_encode($coinPacks, JSON_UNESCAPED_UNICODE) ?>;
     </script>
-    <script src="js/main.js?v=20261015"></script>
+    <script src="js/main.js?v=20261201"></script>
 
     <!-- BANNIERE PWA -->
     <div id="pwaInstallBanner" style="display:none; position:fixed; bottom:20px; left:50%; transform:translateX(-50%); width:90%; max-width:400px; background:var(--sombre2); border: 2px solid var(--vert); border-radius:12px; padding:15px; box-shadow:0 10px 30px rgba(0,0,0,0.5); z-index:9999; text-align:center;">

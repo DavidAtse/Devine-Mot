@@ -55,10 +55,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $erreur = '❌ Ce pseudo ou cet email est déjà pris.';
         } else {
             $hash = password_hash($password, PASSWORD_DEFAULT);
-            $ins  = $conn->prepare('INSERT INTO users (username, email, password) VALUES (?, ?, ?)');
-            $ins->bind_param('sss', $username, $email, $hash);
+            $bonusCoins = COINS_BONUS_INSCRIPTION;
+            $ins  = $conn->prepare('INSERT INTO users (username, email, password, coins) VALUES (?, ?, ?, ?)');
+            $ins->bind_param('sssi', $username, $email, $hash, $bonusCoins);
 
             if ($ins->execute()) {
+                $newUserId = (int) $conn->insert_id;
+                if ($newUserId > 0) {
+                    $stLed = $conn->prepare("INSERT INTO coin_ledger (user_id, delta, raison, meta) VALUES (?, ?, 'bonus_inscription', 'Bienvenue iMots CI')");
+                    $stLed->bind_param('ii', $newUserId, $bonusCoins);
+                    $stLed->execute();
+                }
                 header('Location: login.php?nouveau=1');
                 exit();
             } else {

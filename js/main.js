@@ -300,6 +300,13 @@ function reconstruireTableau() {
         if (_estItemGagnant(item)) gagne = true;
     });
 
+    if (hist.length > 0) {
+        const dernier = hist[hist.length - 1];
+        if (typeof mettreAJourJaugeTemperature === "function") {
+            mettreAJourJaugeTemperature(gagne ? 100 : parseFloat(dernier.score || 0), dernier.mot);
+        }
+    }
+
     if (gagne) bloquerJeu(hist.length);
 }
 
@@ -336,15 +343,44 @@ async function init() {
                 renderTuiles(data.longueur, _chargerConfirmes());
             }
 
+            // Sync pièces, série et indices déjà achetés sur ce créneau
+            if (typeof data.coins === "number" && typeof mettreAJourSolde === "function") {
+                mettreAJourSolde(data.coins, false);
+            }
+            if (typeof data.streak_jours === "number" && typeof mettreAJourSerie === "function") {
+                mettreAJourSerie(data.streak_jours);
+            }
+            if (data.indices_lettres && typeof data.indices_lettres === "object") {
+                const conf = _chargerConfirmes();
+                let changed = false;
+                Object.entries(data.indices_lettres).forEach(([pos, lettre]) => {
+                    if (conf[pos] !== lettre) {
+                        conf[pos] = lettre;
+                        changed = true;
+                    }
+                });
+                if (changed) {
+                    localStorage.setItem(KEY_CONFIRMES, JSON.stringify(conf));
+                    const lon = data.longueur || parseInt(localStorage.getItem(KEY_LONGUEUR) || "0", 10);
+                    if (lon) renderTuiles(lon, conf);
+                }
+            }
+            if (data.indice_definition && typeof afficherIndiceDefinition === "function") {
+                afficherIndiceDefinition(data.indice_definition);
+            }
+
             // SYNC MULTI-APPAREILS : si le serveur dit que l'utilisateur a déjà gagn�
             // mais que le localStorage de cet appareil ne le sait pas encore
             if (data.deja_gagne && !gagne) {
                 // Remplir la grille avec le mot gagnant si on a changé d'appareil/PWA
                 if (data.mot) {
                     const positions = Array(data.longueur).fill(2);
-                    sauvegarder(data.mot, positions, "100.00", "🔥");
-                    ajouterLigne(data.mot, positions, "100.00", "🔥");
+                    sauvegarder(data.mot, positions, "100.00", "🎉", true);
+                    ajouterLigne(data.mot, positions, "100.00", "🎉");
                     mettreAJourTuiles(data.longueur, positions, data.mot);
+                    if (typeof mettreAJourJaugeTemperature === "function") {
+                        mettreAJourJaugeTemperature(100, data.mot);
+                    }
                 }
                 if (data.definition) {
                     _sauvegarderDefinition(data.mot || '', data.definition, data.est_partenaire);
@@ -360,6 +396,10 @@ async function init() {
         }
     } catch (e) {
         console.warn("Init serveur indisponible :", e);
+    }
+
+    if (typeof verifierRetourPaiement === "function") {
+        verifierRetourPaiement();
     }
 }
 
@@ -427,9 +467,19 @@ bouton.addEventListener("click", async () => {
         ajouterLigne(motPropose, data.positions, data.score, data.emoji, true);
         sauvegarder(motPropose, data.positions, data.score, data.emoji, data.gagne);
         mettreAJourTuiles(data.longueurMDJ, data.positions, motPropose, data.lettresTrouvees);
+        if (typeof mettreAJourJaugeTemperature === "function") {
+            mettreAJourJaugeTemperature(data.gagne ? 100 : parseFloat(data.score || 0), motPropose);
+        }
+        if (typeof data.coins === "number" && typeof mettreAJourSolde === "function") {
+            mettreAJourSolde(data.coins, (data.coins_gagnes || 0) > 0 || (data.bonus_serie || 0) > 0);
+        }
+        if (typeof data.streak_jours === "number" && typeof mettreAJourSerie === "function") {
+            mettreAJourSerie(data.streak_jours);
+        }
 
         if (data.gagne) {
-            bloquerJeu(numEssai);
+            const totalGain = (data.coins_gagnes || 0) + (data.bonus_serie || 0);
+            bloquerJeu(numEssai, totalGain, data.bonus_serie || 0);
             animationVictoire();
             if (typeof _notifierVictoireBulle === "function") _notifierVictoireBulle();
             const motFinal = data.mot_correct || motPropose;
@@ -457,11 +507,20 @@ input.addEventListener("keydown", e => { if (e.key === "Enter") bouton.click(); 
 // ======================
 // FIN DE PARTIE
 // ======================
-function bloquerJeu(nbEssais) {
+function bloquerJeu(nbEssais, totalCoinsGagnes = 0, bonusSerie = 0) {
     input.disabled  = true;
     bouton.disabled = true;
     bouton.textContent = "Valider";
-    showMsg(`🎉 Bravo ! Trouvé en ${nbEssais} essai${nbEssais > 1 ? "s" : ""} ! Reviens au prochain mot 🇨🇮`, "#22c55e");
+    const btnL = document.getElementById("btnHintLettre");
+    const btnD = document.getElementById("btnHintDef");
+    if (btnL) btnL.disabled = true;
+    if (btnD) btnD.disabled = true;
+
+    let gainTxt = "";
+    if (totalCoinsGagnes > 0) {
+        gainTxt = ` (+${totalCoinsGagnes} 🪙${bonusSerie > 0 ? ` dont +${bonusSerie} bonus série 🔥` : ""})`;
+    }
+    showMsg(`🎉 Bravo ! Trouvé en ${nbEssais} essai${nbEssais > 1 ? "s" : ""}${gainTxt} ! Reviens au prochain mot 🇨🇮`, "#22c55e");
     message.style.fontSize   = "16px";
     message.style.fontWeight = "bold";
 }
@@ -1064,3 +1123,361 @@ window.addEventListener('click', (e) => {
         }
     }
 });
+
+
+// ===================================================
+// JAUGE DE TEMPÉRATURE HORIZONTALE (4 TRANCHES + 100%)
+// ===================================================
+function getInfosTemperature(score) {
+    const s = Math.max(0, Math.min(100, parseFloat(score) || 0));
+    if (s >= 100) return { emoji: "🎉", label: "Trouvé !" };
+    if (s >= 75)  return { emoji: "🔥", label: "Brûlant" };
+    if (s >= 50)  return { emoji: "🥵", label: "Chaud" };
+    if (s >= 25)  return { emoji: "🌤️", label: "Tiède" };
+    return { emoji: "🥶", label: "Glacial" };
+}
+
+function mettreAJourJaugeTemperature(score, motLabel = "") {
+    const pct = Math.max(0, Math.min(100, parseFloat(score) || 0));
+    const info = getInfosTemperature(pct);
+
+    const cursor      = document.getElementById("tempGaugeCursor");
+    const fill        = document.getElementById("tempGaugeFill");
+    const emojiMain   = document.getElementById("tempEmoji");
+    const cursorEmoji = document.getElementById("tempCursorEmoji");
+    const labelEl     = document.getElementById("tempLabel");
+    const pctEl       = document.getElementById("tempPercent");
+
+    if (cursor) cursor.style.left = pct + "%";
+    if (fill)   fill.style.width  = (100 - pct) + "%";
+    if (emojiMain)   emojiMain.textContent   = info.emoji;
+    if (cursorEmoji) cursorEmoji.textContent = info.emoji;
+    if (labelEl)     labelEl.textContent     = motLabel ? `${info.label} (${motLabel})` : info.label;
+    if (pctEl)       pctEl.textContent       = `${Math.round(pct)}%`;
+}
+
+// ===================================================
+// SYSTÈME DE PIÈCES, INDICES & BOUTIQUE CINETPAY
+// ===================================================
+let _soldeActuel = (typeof window.initialCoins === "number") ? window.initialCoins : 0;
+let _selectedPackId = null;
+let _selectedPackPrix = 200;
+let _selectedPackCoins = 120;
+let _selectedMethod = "WAVE";
+let _lastTestRef = null;
+
+const _METHOD_LABELS = {
+    WAVE: "Wave",
+    ORANGE_MONEY: "Orange Money",
+    MTN_MOMO: "MTN MoMo",
+    MOOV_MONEY: "Moov Money"
+};
+
+function mettreAJourSolde(nouveauSolde, animer = true) {
+    _soldeActuel = Math.max(0, parseInt(nouveauSolde, 10) || 0);
+    const badgeEl = document.getElementById("coinBalance");
+    const modalEl = document.getElementById("shopModalBalance");
+    const badgeBtn = document.getElementById("coinBadgeBtn");
+    const lowAlert = document.getElementById("lowCoinsAlert");
+
+    if (badgeEl) badgeEl.textContent = _soldeActuel;
+    if (modalEl) modalEl.textContent = _soldeActuel;
+
+    if (animer && badgeBtn) {
+        badgeBtn.classList.remove("coin-pop");
+        void badgeBtn.offsetWidth;
+        badgeBtn.classList.add("coin-pop");
+    }
+
+    const minCost = (window.coinCosts && window.coinCosts.lettre) ? window.coinCosts.lettre : 15;
+    if (lowAlert) {
+        lowAlert.style.display = (_soldeActuel < minCost) ? "flex" : "none";
+    }
+}
+
+function mettreAJourSerie(streak) {
+    const s = parseInt(streak, 10) || 0;
+    const badge = document.getElementById("streakBadge");
+    const count = document.getElementById("streakCount");
+    if (count) count.textContent = s;
+    if (badge) badge.style.display = s > 0 ? "inline-flex" : "none";
+}
+
+function afficherIndiceDefinition(texte) {
+    const box = document.getElementById("hintDefBox");
+    const txt = document.getElementById("hintDefText");
+    const btn = document.getElementById("btnHintDef");
+    if (!box || !txt) return;
+    txt.textContent = texte;
+    box.style.display = "block";
+    if (btn) {
+        btn.disabled = true;
+        btn.title = "Indice définition déjà débloqué pour ce créneau";
+    }
+}
+
+window.acheterIndice = async function(type) {
+    const btnId = (type === "definition") ? "btnHintDef" : "btnHintLettre";
+    const btn   = document.getElementById(btnId);
+    const cout  = (type === "definition")
+        ? ((window.coinCosts && window.coinCosts.definition) || 25)
+        : ((window.coinCosts && window.coinCosts.lettre) || 15);
+
+    if (_soldeActuel < cout) {
+        const lowAlert = document.getElementById("lowCoinsAlert");
+        const lowMsg   = document.getElementById("lowCoinsMsg");
+        if (lowMsg) lowMsg.textContent = `Il te faut ${cout} 🪙 pour cet indice (solde : ${_soldeActuel} 🪙). Recharge dès 100 FCFA !`;
+        if (lowAlert) lowAlert.style.display = "flex";
+        showMsg(`🪙 Pas assez de pièces (${_soldeActuel}/${cout}). Clique sur "Acheter des pièces" !`, "#F77F00");
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    try {
+        const confirmes = _chargerConfirmes();
+        const connues   = Object.keys(confirmes).join(",");
+
+        const res = await fetch("php/indice.php", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRF-Token": window.csrfToken
+            },
+            body: `type=${encodeURIComponent(type)}&connues=${encodeURIComponent(connues)}`
+        });
+
+        if (res.status === 401) { window.location.href = "inscription/login.php"; return; }
+        const data = await res.json();
+
+        if (typeof data.coins === "number") {
+            mettreAJourSolde(data.coins, true);
+        }
+
+        if (!data.ok) {
+            if (data.insufficient_coins) {
+                const lowAlert = document.getElementById("lowCoinsAlert");
+                const lowMsg   = document.getElementById("lowCoinsMsg");
+                if (lowMsg) lowMsg.textContent = data.erreur || "Solde insuffisant pour cet indice.";
+                if (lowAlert) lowAlert.style.display = "flex";
+            }
+            showMsg("⚠️ " + (data.erreur || "Indice indisponible."), "#F77F00");
+            return;
+        }
+
+        if (data.type === "lettre") {
+            confirmes[data.position] = data.lettre;
+            localStorage.setItem(KEY_CONFIRMES, JSON.stringify(confirmes));
+            const lon = parseInt(localStorage.getItem(KEY_LONGUEUR) || "0", 10);
+            if (lon) renderTuiles(lon, confirmes);
+            showMsg(`💡 Indice débloqué ! La lettre n°${data.position + 1} est « ${data.lettre} » (-${data.cout} 🪙)`, "#4ade80");
+        } else if (data.type === "definition") {
+            afficherIndiceDefinition(data.indice);
+            showMsg(data.deja_achete ? "📖 Indice définition déjà débloqué !" : `📖 Indice définition débloqué (-${data.cout} 🪙) !`, "#4ade80");
+        }
+    } catch (err) {
+        console.error(err);
+        showMsg("⚠️ Impossible de contacter le serveur pour l'indice.", "red");
+    } finally {
+        if (btn && !input.disabled && type === "lettre") {
+            btn.disabled = false;
+        } else if (btn && type === "definition") {
+            const box = document.getElementById("hintDefBox");
+            if (!box || box.style.display === "none") btn.disabled = false;
+        }
+    }
+};
+
+function _updateShopPayButton() {
+    const lbl = document.getElementById("btnBuyPackLabel");
+    if (!lbl) return;
+    const methodLabel = _METHOD_LABELS[_selectedMethod] || _selectedMethod;
+    lbl.textContent = `Payer ${_selectedPackPrix} FCFA avec ${methodLabel}`;
+}
+
+function _setShopFeedback(msg, kind = "info") {
+    const fb = document.getElementById("shopFeedback");
+    if (!fb) return;
+    if (!msg) {
+        fb.style.display = "none";
+        fb.textContent = "";
+        return;
+    }
+    fb.className = "shop-feedback " + kind;
+    fb.textContent = msg;
+    fb.style.display = "block";
+}
+
+window.ouvrirBoutique = function() {
+    const modal = document.getElementById("shopModal");
+    if (!modal) return;
+    _setShopFeedback("");
+    const simWrap = document.getElementById("shopTestSimulateWrap");
+    if (simWrap) simWrap.style.display = "none";
+    mettreAJourSolde(_soldeActuel, false);
+    _updateShopPayButton();
+    modal.style.display = "flex";
+};
+
+function _initBoutiqueEvents() {
+    const packCards = document.querySelectorAll(".shop-pack-card");
+    packCards.forEach(card => {
+        if (card.classList.contains("selected")) {
+            _selectedPackId    = parseInt(card.dataset.packId, 10);
+            _selectedPackPrix  = parseInt(card.dataset.packPrix, 10);
+            _selectedPackCoins = parseInt(card.dataset.packCoins, 10);
+        }
+        card.addEventListener("click", () => {
+            packCards.forEach(c => c.classList.remove("selected"));
+            card.classList.add("selected");
+            _selectedPackId    = parseInt(card.dataset.packId, 10);
+            _selectedPackPrix  = parseInt(card.dataset.packPrix, 10);
+            _selectedPackCoins = parseInt(card.dataset.packCoins, 10);
+            _updateShopPayButton();
+        });
+    });
+
+    if (!_selectedPackId && packCards.length > 0) {
+        packCards[0].click();
+    }
+
+    const methodBtns = document.querySelectorAll(".pay-method-btn");
+    methodBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+            methodBtns.forEach(b => b.classList.remove("selected"));
+            btn.classList.add("selected");
+            _selectedMethod = btn.dataset.method || "WAVE";
+            _updateShopPayButton();
+        });
+    });
+
+    const btnBuy = document.getElementById("btnBuyPack");
+    if (btnBuy) {
+        btnBuy.addEventListener("click", lancerPaiementPack);
+    }
+
+    const btnSim = document.getElementById("btnSimulatePay");
+    if (btnSim) {
+        btnSim.addEventListener("click", simulerPaiementTest);
+    }
+
+    _updateShopPayButton();
+}
+
+async function lancerPaiementPack() {
+    if (!_selectedPackId) {
+        _setShopFeedback("Sélectionne un pack de pièces.", "err");
+        return;
+    }
+
+    const btnBuy = document.getElementById("btnBuyPack");
+    if (btnBuy) btnBuy.disabled = true;
+    _setShopFeedback("Initialisation du paiement sécurisé…", "info");
+
+    try {
+        const res = await fetch("php/paiement_init.php", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRF-Token": window.csrfToken
+            },
+            body: `pack_id=${encodeURIComponent(_selectedPackId)}&moyen_paiement=${encodeURIComponent(_selectedMethod)}`
+        });
+
+        if (res.status === 401) { window.location.href = "inscription/login.php"; return; }
+        const data = await res.json();
+
+        if (!res.ok || !data.ok) {
+            _setShopFeedback(data.erreur || "Impossible de lancer le paiement.", "err");
+            return;
+        }
+
+        if (data.mode === "live" && data.payment_url) {
+            _setShopFeedback("Redirection vers la page sécurisée CinetPay…", "ok");
+            window.location.href = data.payment_url;
+            return;
+        }
+
+        // Mode Test (clés API pas encore branchées)
+        _lastTestRef = data.reference;
+        _setShopFeedback(`Transaction créée (${data.reference}) — Mode Test CinetPay actif.`, "info");
+        const simWrap = document.getElementById("shopTestSimulateWrap");
+        const simMsg  = document.getElementById("shopTestMsg");
+        if (data.can_simulate && simWrap && simMsg) {
+            simMsg.textContent = `Pack ${data.pack_nom} (+${data.coins} 🪙 pour ${data.montant_fcfa} FCFA via ${_METHOD_LABELS[data.moyen] || data.moyen}).`;
+            simWrap.style.display = "block";
+        }
+    } catch (err) {
+        console.error(err);
+        _setShopFeedback("Erreur réseau lors de l'initialisation du paiement.", "err");
+    } finally {
+        if (btnBuy) btnBuy.disabled = false;
+    }
+}
+
+async function simulerPaiementTest() {
+    if (!_lastTestRef) return;
+    const btnSim = document.getElementById("btnSimulatePay");
+    if (btnSim) btnSim.disabled = true;
+
+    try {
+        const res = await fetch("php/paiement_status.php", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRF-Token": window.csrfToken
+            },
+            body: `action=simulate_test&ref=${encodeURIComponent(_lastTestRef)}`
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            _setShopFeedback(data.erreur || "Simulation refusée.", "err");
+            return;
+        }
+
+        mettreAJourSolde(data.coins, true);
+        _setShopFeedback(`🎉 Paiement confirmé (test) ! +${data.coins_ajoutes} 🪙 ajoutées à ton solde.`, "ok");
+        const simWrap = document.getElementById("shopTestSimulateWrap");
+        if (simWrap) simWrap.style.display = "none";
+        _lastTestRef = null;
+    } catch (err) {
+        console.error(err);
+        _setShopFeedback("Erreur lors de la simulation.", "err");
+    } finally {
+        if (btnSim) btnSim.disabled = false;
+    }
+}
+
+async function verifierRetourPaiement() {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("payment_ref");
+    if (!ref) return;
+
+    try {
+        const res = await fetch(`php/paiement_status.php?ref=${encodeURIComponent(ref)}`, {
+            credentials: "same-origin"
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (typeof data.coins === "number") {
+            mettreAJourSolde(data.coins, data.statut === "paye");
+        }
+        if (data.statut === "paye") {
+            showMsg(`🎉 Paiement confirmé ! +${data.coins_pack} 🪙 créditées sur ton compte !`, "#22c55e");
+        } else if (data.statut === "en_attente") {
+            showMsg("⏳ Paiement en cours de confirmation par ton opérateur Mobile Money…", "#F77F00");
+        } else if (data.statut === "echoue") {
+            showMsg("❌ Le paiement n'a pas abouti. Aucun montant n'a été crédité.", "#ff6b6b");
+        }
+        // Nettoyer le paramètre d'URL sans recharger
+        params.delete("payment_ref");
+        const newUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "");
+        window.history.replaceState({}, "", newUrl);
+    } catch (e) {
+        console.warn("Vérification paiement impossible :", e);
+    }
+}
+
+document.addEventListener("DOMContentLoaded", _initBoutiqueEvents);

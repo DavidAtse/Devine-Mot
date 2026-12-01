@@ -148,6 +148,16 @@ function verifier_maintenance(string $scope = 'all'): void {
 define('GAME_LAUNCH_DATE', '2026-10-09'); // Lancement officiel aujourd'hui = Jour #1 !
 define('TIMEZONE', 'Africa/Abidjan');
 
+// =============================================
+// ÉCONOMIE DES PIÈCES & COÛTS DES INDICES
+// =============================================
+define('COINS_BONUS_INSCRIPTION', 30); // Bonus offert à la création du compte
+define('COINS_REWARD_VICTOIRE',   15); // Gain à chaque mot trouvé
+define('COINS_STREAK_STEP',        5); // +5 pièces par jour consécutif
+define('COINS_STREAK_MAX',        25); // Plafond du bonus de série journalier
+define('COINS_COST_LETTRE',       15); // Coût pour révéler une lettre
+define('COINS_COST_DEFINITION',   25); // Coût pour révéler un indice de définition
+
 date_default_timezone_set(TIMEZONE);
 
 /**
@@ -342,9 +352,126 @@ function _assurer_schema_creneaux(mysqli $conn): void {
 
             $conn->query("INSERT INTO `system_flags` (`flag_key`) VALUES ('accents_mots_20261015')");
         }
+
+        // Migration pièces, boutique & indices (2026-12-01)
+        $rCoins = $conn->query("SHOW COLUMNS FROM users LIKE 'coins'");
+        if ($rCoins && $rCoins->num_rows === 0) {
+            $conn->query("ALTER TABLE users ADD COLUMN coins INT NOT NULL DEFAULT 30 AFTER is_admin");
+        }
+        $rStreak = $conn->query("SHOW COLUMNS FROM users LIKE 'streak_jours'");
+        if ($rStreak && $rStreak->num_rows === 0) {
+            $conn->query("ALTER TABLE users ADD COLUMN streak_jours INT NOT NULL DEFAULT 0 AFTER coins");
+        }
+        $rLastWin = $conn->query("SHOW COLUMNS FROM users LIKE 'last_win_date'");
+        if ($rLastWin && $rLastWin->num_rows === 0) {
+            $conn->query("ALTER TABLE users ADD COLUMN last_win_date DATE DEFAULT NULL AFTER streak_jours");
+        }
+
+        $conn->query("CREATE TABLE IF NOT EXISTS `coin_packs` (
+            `id` INT NOT NULL AUTO_INCREMENT,
+            `code` VARCHAR(30) NOT NULL,
+            `nom` VARCHAR(60) NOT NULL,
+            `coins` INT NOT NULL,
+            `prix_fcfa` INT NOT NULL,
+            `badge` VARCHAR(40) DEFAULT NULL,
+            `actif` TINYINT(1) NOT NULL DEFAULT 1,
+            `ordre` TINYINT NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uq_pack_code` (`code`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        $chkPacks = $conn->query("SELECT COUNT(*) FROM `coin_packs`");
+        if ($chkPacks && (int)$chkPacks->fetch_row()[0] === 0) {
+            $conn->query("INSERT INTO `coin_packs` (`code`, `nom`, `coins`, `prix_fcfa`, `badge`, `actif`, `ordre`) VALUES
+                ('pack_100', 'Pack Garba',   50,  100, NULL,               1, 1),
+                ('pack_200', 'Pack Alloco',  120, 200, '🔥 Populaire',     1, 2),
+                ('pack_300', 'Pack Boss CI', 210, 300, '👑 Meilleur prix', 1, 3)");
+        }
+
+        $conn->query("CREATE TABLE IF NOT EXISTS `transactions` (
+            `id` INT NOT NULL AUTO_INCREMENT,
+            `reference` VARCHAR(64) NOT NULL,
+            `user_id` INT NOT NULL,
+            `pack_id` INT NOT NULL,
+            `coins` INT NOT NULL,
+            `montant_fcfa` INT NOT NULL,
+            `moyen_paiement` VARCHAR(30) NOT NULL,
+            `provider` VARCHAR(30) NOT NULL DEFAULT 'cinetpay',
+            `provider_tx_id` VARCHAR(100) DEFAULT NULL,
+            `statut` ENUM('en_attente', 'paye', 'echoue', 'annule') NOT NULL DEFAULT 'en_attente',
+            `raw_webhook` TEXT DEFAULT NULL,
+            `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            `paid_at` DATETIME DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uq_tx_reference` (`reference`),
+            KEY `idx_tx_user` (`user_id`),
+            KEY `idx_tx_statut` (`statut`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        $conn->query("CREATE TABLE IF NOT EXISTS `coin_ledger` (
+            `id` INT NOT NULL AUTO_INCREMENT,
+            `user_id` INT NOT NULL,
+            `delta` INT NOT NULL,
+            `raison` VARCHAR(60) NOT NULL,
+            `meta` VARCHAR(120) DEFAULT NULL,
+            `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_ledger_user` (`user_id`, `created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        $conn->query("CREATE TABLE IF NOT EXISTS `indices_utilises` (
+            `id` INT NOT NULL AUTO_INCREMENT,
+            `user_id` INT NOT NULL,
+            `date_jour` DATE NOT NULL,
+            `creneau` TINYINT NOT NULL DEFAULT 0,
+            `type_indice` VARCHAR(20) NOT NULL,
+            `position_lettre` INT DEFAULT NULL,
+            `valeur` VARCHAR(255) NOT NULL,
+            `cout` INT NOT NULL DEFAULT 0,
+            `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_indices_slot` (`user_id`, `date_jour`, `creneau`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     } catch (Throwable $e) {
         error_log('[iMots] Migration créneaux : ' . $e->getMessage());
     }
+}
+
+/**
+ * Retourne le solde de pièces actuel d'un utilisateur.
+ */
+function obtenir_solde_pieces(mysqli $conn, int $userId): int {
+    $st = $conn->prepare('SELECT coins FROM users WHERE id = ?');
+    $st->bind_param('i', $userId);
+    $st->execute();
+    $row = $st->get_result()->fetch_assoc();
+    return $row ? (int)$row['coins'] : 0;
+}
+
+/**
+ * Crédite (delta > 0) ou débite (delta < 0) des pièces côté serveur uniquement,
+ * en journalisant dans `coin_ledger`. Retourne le nouveau solde (ou -1 si solde insuffisant).
+ */
+function modifier_pieces(mysqli $conn, int $userId, int $delta, string $raison, ?string $meta = null): int {
+    if ($delta < 0) {
+        $cout = abs($delta);
+        $upd = $conn->prepare('UPDATE users SET coins = coins - ? WHERE id = ? AND coins >= ?');
+        $upd->bind_param('iii', $cout, $userId, $cout);
+        $upd->execute();
+        if ($upd->affected_rows === 0) {
+            return -1; // Solde insuffisant
+        }
+    } elseif ($delta > 0) {
+        $upd = $conn->prepare('UPDATE users SET coins = coins + ? WHERE id = ?');
+        $upd->bind_param('ii', $delta, $userId);
+        $upd->execute();
+    }
+    if ($delta !== 0) {
+        $ins = $conn->prepare('INSERT INTO coin_ledger (user_id, delta, raison, meta) VALUES (?, ?, ?, ?)');
+        $ins->bind_param('iiss', $userId, $delta, $raison, $meta);
+        $ins->execute();
+    }
+    return obtenir_solde_pieces($conn, $userId);
 }
 
 
