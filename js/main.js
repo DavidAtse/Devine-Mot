@@ -471,15 +471,24 @@ bouton.addEventListener("click", async () => {
             mettreAJourJaugeTemperature(data.gagne ? 100 : parseFloat(data.score || 0), motPropose);
         }
         if (typeof data.coins === "number" && typeof mettreAJourSolde === "function") {
-            mettreAJourSolde(data.coins, (data.coins_gagnes || 0) > 0 || (data.bonus_serie || 0) > 0);
+            const totalBonusGain = (data.coins_gagnes || 0) + (data.bonus_serie || 0) + (data.bonus_top3 || 0) + (data.bonus_parrainage || 0);
+            mettreAJourSolde(data.coins, totalBonusGain > 0);
         }
         if (typeof data.streak_jours === "number" && typeof mettreAJourSerie === "function") {
             mettreAJourSerie(data.streak_jours);
         }
+        if (Array.isArray(data.podium_creneau) && typeof renderPodiumCreneau === "function") {
+            renderPodiumCreneau(data.podium_creneau);
+        }
 
         if (data.gagne) {
-            const totalGain = (data.coins_gagnes || 0) + (data.bonus_serie || 0);
-            bloquerJeu(numEssai, totalGain, data.bonus_serie || 0);
+            const totalGain = (data.coins_gagnes || 0) + (data.bonus_serie || 0) + (data.bonus_top3 || 0) + (data.bonus_parrainage || 0);
+            bloquerJeu(numEssai, totalGain, {
+                bonusSerie: data.bonus_serie || 0,
+                bonusTop3: data.bonus_top3 || 0,
+                rangCreneau: data.rang_creneau || 0,
+                bonusParrainage: data.bonus_parrainage || 0
+            });
             animationVictoire();
             if (typeof _notifierVictoireBulle === "function") _notifierVictoireBulle();
             const motFinal = data.mot_correct || motPropose;
@@ -507,7 +516,7 @@ input.addEventListener("keydown", e => { if (e.key === "Enter") bouton.click(); 
 // ======================
 // FIN DE PARTIE
 // ======================
-function bloquerJeu(nbEssais, totalCoinsGagnes = 0, bonusSerie = 0) {
+function bloquerJeu(nbEssais, totalCoinsGagnes = 0, extras = {}) {
     input.disabled  = true;
     bouton.disabled = true;
     bouton.textContent = "Valider";
@@ -516,9 +525,19 @@ function bloquerJeu(nbEssais, totalCoinsGagnes = 0, bonusSerie = 0) {
     if (btnL) btnL.disabled = true;
     if (btnD) btnD.disabled = true;
 
+    const bonusSerie      = (typeof extras === "object" && extras) ? (extras.bonusSerie || 0) : (Number(extras) || 0);
+    const bonusTop3       = (typeof extras === "object" && extras) ? (extras.bonusTop3 || 0) : 0;
+    const rangCreneau     = (typeof extras === "object" && extras) ? (extras.rangCreneau || 0) : 0;
+    const bonusParrainage = (typeof extras === "object" && extras) ? (extras.bonusParrainage || 0) : 0;
+
+    let details = [];
+    if (bonusTop3 > 0) details.push(`⚡ Top ${rangCreneau} rapide +${bonusTop3}`);
+    if (bonusSerie > 0) details.push(`🔥 série +${bonusSerie}`);
+    if (bonusParrainage > 0) details.push(`🤝 parrainage +${bonusParrainage}`);
+
     let gainTxt = "";
     if (totalCoinsGagnes > 0) {
-        gainTxt = ` (+${totalCoinsGagnes} 🪙${bonusSerie > 0 ? ` dont +${bonusSerie} bonus série 🔥` : ""})`;
+        gainTxt = ` (+${totalCoinsGagnes} 🪙${details.length ? " · " + details.join(", ") : ""})`;
     }
     showMsg(`🎉 Bravo ! Trouvé en ${nbEssais} essai${nbEssais > 1 ? "s" : ""}${gainTxt} ! Reviens au prochain mot 🇨🇮`, "#22c55e");
     message.style.fontSize   = "16px";
@@ -1481,3 +1500,58 @@ async function verifierRetourPaiement() {
 }
 
 document.addEventListener("DOMContentLoaded", _initBoutiqueEvents);
+
+
+// ===================================================
+// PODIUM TOP 3 CRÉNEAU & MODAL PARRAINAGE
+// ===================================================
+function renderPodiumCreneau(podium) {
+    const list = document.getElementById("sidebarPodiumList");
+    if (!list || !Array.isArray(podium)) return;
+    if (podium.length === 0) {
+        list.innerHTML = '<span class="sidebar-podium-empty">Sois dans les 3 premiers ! 🚀</span>';
+        return;
+    }
+    const meds = ["🥇", "🥈", "🥉"];
+    list.innerHTML = "";
+    podium.forEach(p => {
+        const row = document.createElement("div");
+        row.className = "sidebar-podium-row";
+        const left = document.createElement("span");
+        left.textContent = `${meds[p.place - 1] || ""} ${p.username} ${p.rang_emoji || ""}`;
+        const right = document.createElement("span");
+        right.className = "sp-time";
+        right.textContent = p.heure || "";
+        row.appendChild(left);
+        row.appendChild(right);
+        list.appendChild(row);
+    });
+}
+
+window.ouvrirParrainage = function() {
+    const modal = document.getElementById("referralModal");
+    if (modal) modal.style.display = "flex";
+};
+
+window.copierLienParrainage = function() {
+    const inp = document.getElementById("modalRefLink");
+    const btn = document.getElementById("btnCopyModalRef");
+    if (!inp) return;
+    const onDone = () => {
+        if (btn) {
+            btn.textContent = "Copié ✅";
+            setTimeout(() => { btn.textContent = "Copier"; }, 2000);
+        }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(inp.value).then(onDone).catch(() => {
+            inp.select();
+            document.execCommand("copy");
+            onDone();
+        });
+    } else {
+        inp.select();
+        document.execCommand("copy");
+        onDone();
+    }
+};

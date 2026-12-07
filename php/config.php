@@ -157,6 +157,8 @@ define('COINS_STREAK_STEP',        5); // +5 pièces par jour consécutif
 define('COINS_STREAK_MAX',        25); // Plafond du bonus de série journalier
 define('COINS_COST_LETTRE',       15); // Coût pour révéler une lettre
 define('COINS_COST_DEFINITION',   25); // Coût pour révéler un indice de définition
+define('COINS_BONUS_TOP3',        10); // Bonus supplémentaire pour les 3 premiers d'un créneau
+define('COINS_BONUS_PARRAINAGE',  25); // Bonus pour parrain + filleul à la 1re victoire du filleul
 
 date_default_timezone_set(TIMEZONE);
 
@@ -432,9 +434,92 @@ function _assurer_schema_creneaux(mysqli $conn): void {
             PRIMARY KEY (`id`),
             KEY `idx_indices_slot` (`user_id`, `date_jour`, `creneau`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        // Migration parrainage (2026-12-07)
+        $rRef = $conn->query("SHOW COLUMNS FROM users LIKE 'referred_by'");
+        if ($rRef && $rRef->num_rows === 0) {
+            $conn->query("ALTER TABLE users ADD COLUMN referred_by INT DEFAULT NULL AFTER last_win_date, ADD INDEX idx_users_referred_by (referred_by)");
+        }
+        $rRefRew = $conn->query("SHOW COLUMNS FROM users LIKE 'referral_rewarded'");
+        if ($rRefRew && $rRefRew->num_rows === 0) {
+            $conn->query("ALTER TABLE users ADD COLUMN referral_rewarded TINYINT(1) NOT NULL DEFAULT 0 AFTER referred_by");
+        }
     } catch (Throwable $e) {
         error_log('[iMots] Migration créneaux : ' . $e->getMessage());
     }
+}
+
+/**
+ * Calcule le rang ivoirien d'un joueur en fonction de son nombre total de victoires.
+ */
+function calculer_rang_joueur(int $victoires): array {
+    $paliers = [
+        ['min' => 0,  'nom' => 'Apprenti',         'emoji' => '🌱', 'color' => '#94a3b8', 'bg' => 'rgba(148,163,184,0.16)'],
+        ['min' => 3,  'nom' => 'Gbaka',            'emoji' => '🚌', 'color' => '#38bdf8', 'bg' => 'rgba(56,189,248,0.16)'],
+        ['min' => 10, 'nom' => 'Boss du Quartier', 'emoji' => '🔥', 'color' => '#fb923c', 'bg' => 'rgba(251,146,60,0.18)'],
+        ['min' => 25, 'nom' => 'Vieux Père',       'emoji' => '🦁', 'color' => '#facc15', 'bg' => 'rgba(250,204,21,0.18)'],
+        ['min' => 50, 'nom' => 'Légende CI',       'emoji' => '👑', 'color' => '#4ade80', 'bg' => 'rgba(74,222,128,0.20)'],
+    ];
+
+    $actuel  = $paliers[0];
+    $suivant = null;
+    foreach ($paliers as $idx => $p) {
+        if ($victoires >= $p['min']) {
+            $actuel  = $p;
+            $suivant = $paliers[$idx + 1] ?? null;
+        }
+    }
+
+    $manquant = $suivant ? max(0, $suivant['min'] - $victoires) : 0;
+    $pct = 100;
+    if ($suivant) {
+        $span = max(1, $suivant['min'] - $actuel['min']);
+        $pct  = min(100, max(0, (int) round((($victoires - $actuel['min']) / $span) * 100)));
+    }
+
+    return [
+        'nom'          => $actuel['nom'],
+        'emoji'        => $actuel['emoji'],
+        'color'        => $actuel['color'],
+        'bg'           => $actuel['bg'],
+        'prochain_nom' => $suivant ? ($suivant['emoji'] . ' ' . $suivant['nom']) : null,
+        'manquant'     => $manquant,
+        'pct'          => $pct,
+    ];
+}
+
+/**
+ * Retourne le podium (Top 3 rapide) du créneau en cours.
+ */
+function obtenir_podium_creneau(mysqli $conn, string $date, int $creneau): array {
+    $st = $conn->prepare('
+        SELECT
+            u.username,
+            s.tentatives,
+            s.created_at,
+            (SELECT COUNT(*) FROM scores s2 WHERE s2.user_id = u.id AND s2.trouve = 1) AS victoires_totales
+        FROM scores s
+        JOIN users u ON u.id = s.user_id
+        WHERE s.date_jour = ? AND s.creneau = ? AND s.trouve = 1
+        ORDER BY s.created_at ASC, s.id ASC
+        LIMIT 3
+    ');
+    $st->bind_param('si', $date, $creneau);
+    $st->execute();
+    $rows = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+    $podium = [];
+    foreach ($rows as $idx => $r) {
+        $rang = calculer_rang_joueur((int) ($r['victoires_totales'] ?? 0));
+        $podium[] = [
+            'place'      => $idx + 1,
+            'username'   => $r['username'],
+            'tentatives' => (int) $r['tentatives'],
+            'heure'      => !empty($r['created_at']) ? date('H\hi', strtotime($r['created_at'])) : '',
+            'rang_emoji' => $rang['emoji'],
+            'rang_nom'   => $rang['nom'],
+        ];
+    }
+    return $podium;
 }
 
 /**

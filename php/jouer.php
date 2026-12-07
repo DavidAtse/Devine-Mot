@@ -81,6 +81,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         }
     }
 
+    $podiumCreneau = obtenir_podium_creneau($conn, $aujourdhui, $creneau);
+
     $conn->close();
     echo json_encode([
         'longueur'          => $longueur,
@@ -95,6 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         'streak_jours'      => $streakJours,
         'indices_lettres'   => (object)$indicesLettres,
         'indice_definition' => $indiceDef,
+        'podium_creneau'    => $podiumCreneau,
     ]);
     exit;
 }
@@ -193,11 +196,14 @@ else                    $emoji = '🥶';
 // ============================================================
 // SCORE & RÉCOMPENSES PIÈCES EN BASE (uniquement si gagné, une fois par créneau)
 // ============================================================
-$userId      = (int) $_SESSION['user_id'];
-$tentatives  = max(1, (int) ($_POST['tentatives'] ?? 1));
-$coinsGagnes = 0;
-$bonusSerie  = 0;
-$streakJours = 0;
+$userId          = (int) $_SESSION['user_id'];
+$tentatives      = max(1, (int) ($_POST['tentatives'] ?? 1));
+$coinsGagnes     = 0;
+$bonusSerie      = 0;
+$bonusTop3       = 0;
+$bonusParrainage = 0;
+$rangCreneau     = 0;
+$streakJours     = 0;
 
 if ($gagne) {
     $chk = $conn->prepare('SELECT id FROM scores WHERE user_id = ? AND date_jour = ? AND creneau = ?');
@@ -208,18 +214,32 @@ if ($gagne) {
         $ins = $conn->prepare('INSERT INTO scores (user_id, date_jour, creneau, tentatives, trouve, created_at) VALUES (?, ?, ?, ?, 1, ?)');
         $ins->bind_param('isiis', $userId, $aujourdhui, $creneau, $tentatives, $maintenant);
         $ins->execute();
+        $scoreInsertId = (int) $conn->insert_id;
 
         // 1. Gain de base pour avoir trouvé le mot
         $coinsGagnes = COINS_REWARD_VICTOIRE;
         modifier_pieces($conn, $userId, $coinsGagnes, 'victoire_mot', "{$aujourdhui}_c{$creneau}");
 
-        // 2. Calcul de la série de jours consécutifs (une fois par jour)
-        $stU = $conn->prepare('SELECT streak_jours, last_win_date FROM users WHERE id = ?');
+        // 2. Bonus "Top 3 Rapide" : +10 pièces pour les 3 premiers joueurs du créneau
+        $stRang = $conn->prepare('SELECT COUNT(*) AS rang FROM scores WHERE date_jour = ? AND creneau = ? AND trouve = 1 AND id <= ?');
+        $stRang->bind_param('sii', $aujourdhui, $creneau, $scoreInsertId);
+        $stRang->execute();
+        $rangRow = $stRang->get_result()->fetch_assoc();
+        $rangCreneau = $rangRow ? (int) $rangRow['rang'] : 0;
+        if ($rangCreneau >= 1 && $rangCreneau <= 3) {
+            $bonusTop3 = COINS_BONUS_TOP3;
+            modifier_pieces($conn, $userId, $bonusTop3, 'bonus_top3', "{$aujourdhui}_c{$creneau}_rang{$rangCreneau}");
+        }
+
+        // 3. Calcul de la série de jours consécutifs + vérification parrainage
+        $stU = $conn->prepare('SELECT streak_jours, last_win_date, referred_by, referral_rewarded FROM users WHERE id = ?');
         $stU->bind_param('i', $userId);
         $stU->execute();
         $uRow = $stU->get_result()->fetch_assoc();
         $oldStreak   = $uRow ? (int)$uRow['streak_jours'] : 0;
         $lastWinDate = $uRow ? $uRow['last_win_date'] : null;
+        $referredBy  = ($uRow && !empty($uRow['referred_by'])) ? (int)$uRow['referred_by'] : 0;
+        $refRewarded = ($uRow && !empty($uRow['referral_rewarded']));
         $hier        = date('Y-m-d', strtotime('-1 day'));
 
         if ($lastWinDate !== $aujourdhui) {
@@ -235,6 +255,18 @@ if ($gagne) {
             $updS->execute();
         } else {
             $streakJours = max(1, $oldStreak);
+        }
+
+        // 4. Bonus Parrainage (+25 pièces pour le parrain ET le filleul lors de sa 1re victoire)
+        if ($referredBy > 0 && $referredBy !== $userId && !$refRewarded) {
+            $updRef = $conn->prepare('UPDATE users SET referral_rewarded = 1 WHERE id = ? AND referral_rewarded = 0');
+            $updRef->bind_param('i', $userId);
+            $updRef->execute();
+            if ($updRef->affected_rows === 1) {
+                $bonusParrainage = COINS_BONUS_PARRAINAGE;
+                modifier_pieces($conn, $userId, $bonusParrainage, 'bonus_parrainage_filleul', "parrain_{$referredBy}");
+                modifier_pieces($conn, $referredBy, $bonusParrainage, 'bonus_parrainage_parrain', "filleul_{$userId}");
+            }
         }
     }
 }
@@ -266,24 +298,30 @@ $stmtP2->execute();
 $pRow2 = $stmtP2->get_result()->fetch_assoc();
 $estPartenairePost = $pRow2 ? (bool)$pRow2['est_partenaire'] : false;
 
+$podiumCreneau = $gagne ? obtenir_podium_creneau($conn, $aujourdhui, $creneau) : null;
+
 $conn->close();
 
 echo json_encode([
-    'ok'              => true,
-    'valide'          => true,
-    'positions'       => $positions,
-    'score'           => $score,
-    'emoji'           => $emoji,
-    'gagne'           => $gagne,
-    'longueurMDJ'     => $longueurMDJ,
-    'definition'      => $definition,
-    'est_partenaire'  => $estPartenairePost,
-    'lettresTrouvees' => $lettresTrouvees,
-    'mot_correct'     => $gagne ? $motDuJour : null,
-    'coins'           => $soldeActuel,
-    'coins_gagnes'    => $coinsGagnes,
-    'bonus_serie'     => $bonusSerie,
-    'streak_jours'    => $streakJours,
+    'ok'               => true,
+    'valide'           => true,
+    'positions'        => $positions,
+    'score'            => $score,
+    'emoji'            => $emoji,
+    'gagne'            => $gagne,
+    'longueurMDJ'      => $longueurMDJ,
+    'definition'       => $definition,
+    'est_partenaire'   => $estPartenairePost,
+    'lettresTrouvees'  => $lettresTrouvees,
+    'mot_correct'      => $gagne ? $motDuJour : null,
+    'coins'            => $soldeActuel,
+    'coins_gagnes'     => $coinsGagnes,
+    'bonus_serie'      => $bonusSerie,
+    'bonus_top3'       => $bonusTop3,
+    'bonus_parrainage' => $bonusParrainage,
+    'rang_creneau'     => $rangCreneau,
+    'streak_jours'     => $streakJours,
+    'podium_creneau'   => $podiumCreneau,
 ]);
 
 // ============================================================

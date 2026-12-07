@@ -26,12 +26,28 @@ $stmt   = $conn->prepare('SELECT username, is_admin, coins, streak_jours FROM us
 $stmt->bind_param('i', $userId);
 $stmt->execute();
 $user        = $stmt->get_result()->fetch_assoc();
-$username    = htmlspecialchars($user['username'] ?? 'Joueur');
+$rawUsername = $user['username'] ?? 'Joueur';
+$username    = htmlspecialchars($rawUsername);
 $isAdmin     = (bool) ($user['is_admin'] ?? false);
 $userCoins   = (int) ($user['coins'] ?? 0);
 $userStreak  = (int) ($user['streak_jours'] ?? 0);
 $csrfToken   = csrf_token();
 $jourNum     = jour_numero();
+
+// Rang ivoirien du joueur + Podium Top 3 du créneau + Stats parrainage
+$stVic = $conn->prepare('SELECT COUNT(*) FROM scores WHERE user_id = ? AND trouve = 1');
+$stVic->bind_param('i', $userId);
+$stVic->execute();
+$userVictoires = (int) ($stVic->get_result()->fetch_row()[0] ?? 0);
+$userRang      = calculer_rang_joueur($userVictoires);
+$podiumCreneau = obtenir_podium_creneau($conn, date('Y-m-d'), creneau_actuel());
+
+$stRef = $conn->prepare('SELECT COUNT(*) AS total_ref, SUM(referral_rewarded = 1) AS valides FROM users WHERE referred_by = ?');
+$stRef->bind_param('i', $userId);
+$stRef->execute();
+$refRow     = $stRef->get_result()->fetch_assoc();
+$refTotal   = (int) ($refRow['total_ref'] ?? 0);
+$refValides = (int) ($refRow['valides'] ?? 0);
 
 // Packs de pièces actifs pour la boutique
 $coinPacks = [];
@@ -52,8 +68,10 @@ if ($resPacks) {
 // Lien de paiement (Jeko / Mobile Money / Wave)
 $payment_link = getenv('PAYMENT_LINK') ?: getenv('JEKO_PAYMENT_LINK') ?: getenv('WAVE_PAYMENT_LINK') ?: 'https://pay.jeko.africa/pl/de22040e-0dc4-4558-870a-d08a4ffa8f79';
 
-$base_dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
-$site_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'davedev.alwaysdata.net') . $base_dir . '/';
+$base_dir  = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+$site_url  = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'davedev.alwaysdata.net') . $base_dir . '/';
+$inviteUrl = $site_url . 'inscription/register.php?ref=' . rawurlencode($rawUsername);
+$waInvite  = 'https://wa.me/?text=' . rawurlencode("🇨🇮🔥 Viens tester ton vocabulaire ivoirien sur *iMots CI* !\n\nInscris-toi avec mon lien et gagne *+" . COINS_BONUS_INSCRIPTION . " 🪙* + *+" . COINS_BONUS_PARRAINAGE . " 🪙 bonus* dès ton 1er mot trouvé :\n👉 " . $inviteUrl);
 
 $conn->close();
 ?>
@@ -101,7 +119,7 @@ $conn->close();
     <meta name="application-name"              content="iMots CI">
 
     <!-- ===== Styles ===== -->
-    <link rel="stylesheet" href="style/main.css?v=20261201">
+    <link rel="stylesheet" href="style/main.css?v=20261207">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -180,9 +198,34 @@ $conn->close();
                 <div class="coins-sidebar-info">
                     <strong>🪙 Pièces & Bonus</strong>
                     <span>🏆 Mot trouvé : <b>+<?= COINS_REWARD_VICTOIRE ?> 🪙</b></span>
+                    <span>⚡ Top 3 rapide du créneau : <b>+<?= COINS_BONUS_TOP3 ?> 🪙</b></span>
                     <span>🔥 Série quotidienne : <b>+<?= COINS_STREAK_STEP ?> à +<?= COINS_STREAK_MAX ?> 🪙</b></span>
-                    <span>🎁 Inscription : <b>+<?= COINS_BONUS_INSCRIPTION ?> 🪙</b></span>
+                    <span>🤝 Parrainage ami : <b>+<?= COINS_BONUS_PARRAINAGE ?> 🪙</b></span>
                 </div>
+
+                <!-- Podium Top 3 rapide du créneau en cours -->
+                <div class="sidebar-podium" id="sidebarPodium">
+                    <div class="sidebar-podium-head">
+                        <span>⚡ Top 3 du créneau</span>
+                        <span class="sidebar-podium-tag">+<?= COINS_BONUS_TOP3 ?> 🪙</span>
+                    </div>
+                    <div id="sidebarPodiumList" class="sidebar-podium-list">
+                        <?php if (empty($podiumCreneau)): ?>
+                            <span class="sidebar-podium-empty">Sois dans les 3 premiers ! 🚀</span>
+                        <?php else: ?>
+                            <?php $meds = ['🥇', '🥈', '🥉']; foreach ($podiumCreneau as $p): ?>
+                                <div class="sidebar-podium-row">
+                                    <span><?= $meds[$p['place'] - 1] ?? '' ?> <b><?= htmlspecialchars($p['username']) ?></b> <small><?= $p['rang_emoji'] ?></small></span>
+                                    <span class="sp-time"><?= htmlspecialchars($p['heure']) ?></span>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <button type="button" class="btn-sidebar-invite" onclick="ouvrirParrainage()">
+                    🤝 Inviter un ami (+<?= COINS_BONUS_PARRAINAGE ?> 🪙)
+                </button>
                 <p>Bonne chance ! 💪</p>
             </div>
         </div>
@@ -195,6 +238,9 @@ $conn->close();
                 <p id="countdown"></p>
                 <div class="player-status-bar">
                     <span class="bienvenue">👋 <?= $username ?></span>
+                    <span class="rank-badge-mini" style="color:<?= $userRang['color'] ?>;background:<?= $userRang['bg'] ?>;border-color:<?= $userRang['color'] ?>55;" title="Ton rang iMots CI">
+                        <?= $userRang['emoji'] ?> <?= htmlspecialchars($userRang['nom']) ?>
+                    </span>
                     <button type="button" id="coinBadgeBtn" class="coin-badge" onclick="ouvrirBoutique()" title="Voir la boutique de pièces">
                         <span class="coin-icon">🪙</span>
                         <span id="coinBalance"><?= $userCoins ?></span>
@@ -395,6 +441,37 @@ $conn->close();
                 </div>
             </div>
 
+    <!-- MODAL PARRAINAGE WHATSAPP (+25 pièces par ami) -->
+    <div class="modal" id="referralModal">
+        <div class="modal-content def-modal-content" style="max-width: 450px;">
+            <span class="close" data-close="referralModal">&times;</span>
+            <div class="def-header">
+                <span class="def-icon" style="font-size:38px;">🤝</span>
+                <h3 style="font-size:20px; color:#4ade80;">Invite tes amis !</h3>
+            </div>
+            <div class="def-corps" style="padding: 14px 16px; text-align:center;">
+                <p style="font-size:14px; line-height:1.55; margin-bottom:14px; color:var(--texte);">
+                    Partage ton lien sur WhatsApp : dès qu'un ami s'inscrit et trouve son <strong>1er mot</strong>, vous gagnez chacun <strong style="color:#FDE047;">+<?= COINS_BONUS_PARRAINAGE ?> 🪙</strong> !
+                </p>
+
+                <div class="ref-mini-stats">
+                    <span>👥 <b><?= $refTotal ?></b> invité<?= $refTotal > 1 ? 's' : '' ?></span>
+                    <span>✅ <b><?= $refValides ?></b> validé<?= $refValides > 1 ? 's' : '' ?></span>
+                    <span style="color:#FDE047;">🪙 <b>+<?= $refValides * COINS_BONUS_PARRAINAGE ?></b></span>
+                </div>
+
+                <div class="ref-modal-link-row">
+                    <input type="text" id="modalRefLink" value="<?= htmlspecialchars($inviteUrl) ?>" readonly>
+                    <button type="button" id="btnCopyModalRef" onclick="copierLienParrainage()">Copier</button>
+                </div>
+
+                <a href="<?= htmlspecialchars($waInvite) ?>" target="_blank" rel="noopener noreferrer" class="btn-wa-modal-invite">
+                    <i class="fa-brands fa-whatsapp" style="font-size:18px;"></i> Partager sur WhatsApp
+                </a>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL BOUTIQUE DE PIÈCES (Wave, Orange Money, MTN, Moov via CinetPay) -->
     <div class="modal" id="shopModal">
         <div class="modal-content shop-modal-content">
@@ -566,7 +643,7 @@ $conn->close();
         };
         window.coinPacks     = <?= json_encode($coinPacks, JSON_UNESCAPED_UNICODE) ?>;
     </script>
-    <script src="js/main.js?v=20261201"></script>
+    <script src="js/main.js?v=20261207"></script>
 
     <!-- BANNIERE PWA -->
     <div id="pwaInstallBanner" style="display:none; position:fixed; bottom:20px; left:50%; transform:translateX(-50%); width:90%; max-width:400px; background:var(--sombre2); border: 2px solid var(--vert); border-radius:12px; padding:15px; box-shadow:0 10px 30px rgba(0,0,0,0.5); z-index:9999; text-align:center;">

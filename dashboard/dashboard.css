@@ -193,3 +193,271 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     .stat-label { font-size: 13px; }
     h1 { font-size: 20px; }
 }
+
+
+/* ===== TOP 3 PODIUM, ONGLETS, RANGS & PARRAINAGE (v2) ===== */
+.podium-card {
+    width: 90%;
+    max-width: 580px;
+    margin: 0 auto 18px;
+    background: linear-gradient(135deg, rgba(247, 127, 0, 0.14), rgba(0, 158, 96, 0.12));
+    border: 1.5px solid rgba(247, 127, 0, 0.4);
+    border-radius: 16px;
+    padding: 14px 16px;
+}
+
+.podium-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--orange);
+    margin-bottom: 10px;
+}
+
+.podium-bonus-pill {
+    background: rgba(253, 224, 71, 0.18);
+    border: 1px solid rgba(253, 224, 71, 0.5);
+    color: #FDE047;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 900;
+}
+
+.podium-empty {
+    font-size: 13px;
+    color: rgba(226, 232, 240, 0.7);
+    text-align: center;
+    padding: 6px 0;
+}
+
+.podium-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.podium-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(15, 12, 7, 0.45);
+}
+
+.podium-medal { font-size: 18px; }
+.podium-user { flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
+.podium-user strong { font-size: 14px; color: #fff; }
+.podium-user small { font-size: 11px; color: rgba(226, 232, 240, 0.65); }
+.podium-meta { font-size: 12px; font-weight: 700; color: #4ade80; white-space: nowrap; }
+
+.tabs-bar {
+    width: 90%;
+    max-width: 580px;
+    margin: 0 auto 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.tab-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 11px 12px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-weight: 800;
+    font-size: 13.5px;
+    color: rgba(226, 232, 240, 0.72);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1.5px solid rgba(255, 255, 255, 0.1);
+    transition: all 0.2s ease;
+}
+
+.tab-btn small { font-size: 11px; opacity: 0.8; }
+
+.tab-btn.active {
+    background: linear-gradient(135deg, var(--orange), #d97706);
+    color: #1A1008;
+    border-color: var(--orange);
+    box-shadow: 0 4px 16px rgba(247, 127, 0, 0.35);
+}
+
+.col-player {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.player-name { font-weight: 800; }
+
+.rank-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.row-me {
+    background: rgba(247, 127, 0, 0.12) !important;
+}
+
+.ranks-legend {
+    width: 90%;
+    max-width: 580px;
+    margin: 22px auto 0;
+    padding: 16px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: center;
+}
+
+.ranks-legend h3 {
+    font-family: 'Paytone One', sans-serif;
+    font-size: 15px;
+    color: var(--orange);
+    margin-bottom: 10px;
+}
+
+.ranks-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ranks-grid span {
+    background: rgba(255, 255, 255, 0.05);
+    padding: 5px 10px;
+    border-radius: 999px;
+}
+
+.ranks-grid small { opacity: 0.6; }
+
+/* Progression rang & Parrainage dans profile.php */
+.rank-progress-card {
+    padding: 18px 20px !important;
+    margin-bottom: 18px !important;
+}
+
+.rank-prog-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    margin-bottom: 10px;
+}
+
+.rank-prog-top small { color: rgba(226, 232, 240, 0.7); }
+
+.rank-prog-track {
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.rank-prog-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.5s ease;
+}
+
+.referral-card h3 {
+    font-family: 'Paytone One', sans-serif;
+    color: #4ade80;
+    font-size: 18px;
+    margin-bottom: 8px;
+}
+
+.ref-desc {
+    font-size: 13.5px;
+    color: rgba(226, 232, 240, 0.78);
+    line-height: 1.5;
+    margin-bottom: 14px;
+}
+
+.ref-stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+    text-align: center;
+}
+
+.ref-stats-row > div {
+    background: rgba(15, 12, 7, 0.45);
+    padding: 10px 6px;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+}
+
+.ref-stats-row strong { font-size: 18px; color: #fff; }
+.ref-stats-row small { font-size: 11px; color: rgba(226, 232, 240, 0.6); }
+
+.ref-link-box {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.ref-link-box input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(0, 0, 0, 0.35);
+    color: #e2e8f0;
+    font-size: 12px;
+}
+
+.ref-link-box button {
+    padding: 9px 14px;
+    border-radius: 10px;
+    border: none;
+    background: var(--orange);
+    color: #1A1008;
+    font-weight: 800;
+    font-size: 12.5px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn-wa-invite {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 13px;
+    border-radius: 12px;
+    background: #25D366;
+    color: #072412;
+    font-family: 'Paytone One', sans-serif;
+    font-size: 14.5px;
+    text-decoration: none;
+    box-shadow: 0 4px 14px rgba(37, 211, 102, 0.35);
+}
+
+.btn-wa-invite:hover { background: #20ba59; }

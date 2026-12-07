@@ -12,6 +12,22 @@ $conn = db_connect();
 
 $erreur = '';
 
+// Gestion du lien de parrainage (?ref=PSEUDO)
+$refCode = trim($_GET['ref'] ?? $_POST['ref'] ?? ($_SESSION['pending_ref'] ?? ''));
+$parrainId = null;
+$parrainNom = '';
+if ($refCode !== '' && preg_match('/^[a-zA-Z0-9_\-]{2,30}$/', $refCode)) {
+    $stRef = $conn->prepare('SELECT id, username FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1');
+    $stRef->bind_param('s', $refCode);
+    $stRef->execute();
+    $refRow = $stRef->get_result()->fetch_assoc();
+    if ($refRow) {
+        $parrainId  = (int) $refRow['id'];
+        $parrainNom = $refRow['username'];
+        $_SESSION['pending_ref'] = $parrainNom;
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // --- CSRF ---
@@ -56,8 +72,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $hash = password_hash($password, PASSWORD_DEFAULT);
             $bonusCoins = COINS_BONUS_INSCRIPTION;
-            $ins  = $conn->prepare('INSERT INTO users (username, email, password, coins) VALUES (?, ?, ?, ?)');
-            $ins->bind_param('sssi', $username, $email, $hash, $bonusCoins);
+            if ($parrainId !== null) {
+                $ins = $conn->prepare('INSERT INTO users (username, email, password, coins, referred_by) VALUES (?, ?, ?, ?, ?)');
+                $ins->bind_param('sssii', $username, $email, $hash, $bonusCoins, $parrainId);
+            } else {
+                $ins = $conn->prepare('INSERT INTO users (username, email, password, coins) VALUES (?, ?, ?, ?)');
+                $ins->bind_param('sssi', $username, $email, $hash, $bonusCoins);
+            }
 
             if ($ins->execute()) {
                 $newUserId = (int) $conn->insert_id;
@@ -66,6 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stLed->bind_param('ii', $newUserId, $bonusCoins);
                     $stLed->execute();
                 }
+                unset($_SESSION['pending_ref']);
                 header('Location: login.php?nouveau=1');
                 exit();
             } else {
@@ -119,12 +141,22 @@ $conn->close();
             <p>Crée ton compte gratuitement</p>
         </div>
 
+        <?php if ($parrainNom !== ''): ?>
+            <div class="msg succes" style="background:rgba(0,158,96,0.16);border:1px solid rgba(0,158,96,0.5);color:#70EFB4;margin-bottom:14px;">
+                🤝 Invité par <strong><?= htmlspecialchars($parrainNom) ?></strong> !<br>
+                <small>+<?= COINS_BONUS_INSCRIPTION ?> 🪙 à l'inscription + <strong><?= COINS_BONUS_PARRAINAGE ?> 🪙 bonus</strong> dès ton 1er mot trouvé !</small>
+            </div>
+        <?php endif; ?>
+
         <?php if ($erreur): ?>
             <div class="msg erreur"><?= htmlspecialchars($erreur) ?></div>
         <?php endif; ?>
 
         <form method="POST" autocomplete="off" novalidate>
             <?= csrf_field() ?>
+            <?php if ($parrainNom !== ''): ?>
+                <input type="hidden" name="ref" value="<?= htmlspecialchars($parrainNom) ?>">
+            <?php endif; ?>
             <!-- Honeypot anti-bot (ne pas supprimer) -->
             <div style="position:absolute;left:-9999px;top:-9999px;opacity:0;" aria-hidden="true" tabindex="-1">
                 <label for="website">Ne pas remplir</label>
