@@ -643,7 +643,7 @@ $conn->close();
         };
         window.coinPacks     = <?= json_encode($coinPacks, JSON_UNESCAPED_UNICODE) ?>;
     </script>
-    <script src="js/main.js?v=20261207"></script>
+    <script src="js/main.js?v=20261208"></script>
 
     <!-- BANNIERE PWA -->
     <div id="pwaInstallBanner" style="display:none; position:fixed; bottom:20px; left:50%; transform:translateX(-50%); width:90%; max-width:400px; background:var(--sombre2); border: 2px solid var(--vert); border-radius:12px; padding:15px; box-shadow:0 10px 30px rgba(0,0,0,0.5); z-index:9999; text-align:center;">

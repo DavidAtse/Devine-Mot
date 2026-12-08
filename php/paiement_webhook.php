@@ -31,6 +31,8 @@ if ($rawBody === '') {
     exit;
 }
 
+error_log('[iMots][Jeko webhook] Reçu event=' . ($_SERVER['HTTP_JEKO_EVENT'] ?? 'none') . ' body=' . substr($rawBody, 0, 500));
+
 $payCfg = charger_config_paiement();
 
 // Vérification obligatoire de la signature HMAC-SHA256 Jèko si secret configuré

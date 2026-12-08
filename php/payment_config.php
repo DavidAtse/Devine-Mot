@@ -23,7 +23,7 @@ function charger_config_paiement(): array {
         'api_key'        => getenv('JEKO_API_KEY') ?: '',
         'api_key_id'     => getenv('JEKO_API_KEY_ID') ?: '',
         'webhook_secret' => getenv('JEKO_WEBHOOK_SECRET') ?: '',
-        'payment_link'   => getenv('JEKO_PAYMENT_LINK') ?: getenv('PAYMENT_LINK') ?: 'https://pay.jeko.africa/pl/de22040e-0dc4-4558-870a-d08a4ffa8f79',
+        'payment_link'   => getenv('JEKO_PAYMENT_LINK') ?: getenv('PAYMENT_LINK') ?: 'https://pay.jeko.africa/pl/eb5d782d-b4bb-48a0-9284-99b10b195152',
         'test_mode'      => null,
     ];
 

@@ -1413,11 +1413,17 @@ async function lancerPaiementPack() {
         }
 
         if (data.mode === "live" && data.payment_url) {
-            _setShopFeedback("Ouverture du paiement sécurisé Jèko… En attente de confirmation automatique ⏳", "ok");
-            window.open(data.payment_url, "_blank", "noopener");
-            if (data.reference && typeof _surveillerPaiementEnDirect === "function") {
-                _surveillerPaiementEnDirect(data.reference);
+            if (data.reference) {
+                try { localStorage.setItem("imots_pending_payment_ref", data.reference); } catch (_) {}
             }
+            const fb = document.getElementById("shopFeedback");
+            if (fb) {
+                fb.className = "shop-feedback ok";
+                fb.innerHTML = `Redirection vers Jèko (${data.montant_fcfa} FCFA)… <br><a href="${data.payment_url}" style="color:#fff;text-decoration:underline;font-weight:900;">Clique ici si la page ne s'ouvre pas →</a>`;
+                fb.style.display = "block";
+            }
+            // Redirection directe (jamais bloquée par les anti-popups mobile/desktop)
+            window.location.href = data.payment_url;
             return;
         }
 
@@ -1474,7 +1480,10 @@ async function simulerPaiementTest() {
 
 async function verifierRetourPaiement() {
     const params = new URLSearchParams(window.location.search);
-    const ref = params.get("payment_ref");
+    const refUrl = params.get("payment_ref");
+    let refLocal = null;
+    try { refLocal = localStorage.getItem("imots_pending_payment_ref"); } catch (_) {}
+    const ref = refUrl || refLocal;
     if (!ref) return;
 
     try {
@@ -1487,16 +1496,22 @@ async function verifierRetourPaiement() {
             mettreAJourSolde(data.coins, data.statut === "paye");
         }
         if (data.statut === "paye") {
+            try { localStorage.removeItem("imots_pending_payment_ref"); } catch (_) {}
             showMsg(`🎉 Paiement confirmé ! +${data.coins_pack} 🪙 créditées sur ton compte !`, "#22c55e");
         } else if (data.statut === "en_attente") {
             showMsg("⏳ Paiement en cours de confirmation par ton opérateur Mobile Money…", "#F77F00");
+            if (typeof _surveillerPaiementEnDirect === "function") {
+                _surveillerPaiementEnDirect(ref);
+            }
         } else if (data.statut === "echoue") {
+            try { localStorage.removeItem("imots_pending_payment_ref"); } catch (_) {}
             showMsg("❌ Le paiement n'a pas abouti. Aucun montant n'a été crédité.", "#ff6b6b");
         }
-        // Nettoyer le paramètre d'URL sans recharger
-        params.delete("payment_ref");
-        const newUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "");
-        window.history.replaceState({}, "", newUrl);
+        if (refUrl) {
+            params.delete("payment_ref");
+            const newUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "");
+            window.history.replaceState({}, "", newUrl);
+        }
     } catch (e) {
         console.warn("Vérification paiement impossible :", e);
     }
