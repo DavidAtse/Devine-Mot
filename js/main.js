@@ -1413,8 +1413,11 @@ async function lancerPaiementPack() {
         }
 
         if (data.mode === "live" && data.payment_url) {
-            _setShopFeedback("Redirection vers la page sécurisée Jèko…", "ok");
-            window.location.href = data.payment_url;
+            _setShopFeedback("Ouverture du paiement sécurisé Jèko… En attente de confirmation automatique ⏳", "ok");
+            window.open(data.payment_url, "_blank", "noopener");
+            if (data.reference && typeof _surveillerPaiementEnDirect === "function") {
+                _surveillerPaiementEnDirect(data.reference);
+            }
             return;
         }
 
@@ -1555,3 +1558,37 @@ window.copierLienParrainage = function() {
         onDone();
     }
 };
+
+
+// Surveillance automatique du webhook après ouverture du lien Jèko (crédit en direct)
+let _pollPayTimer = null;
+function _surveillerPaiementEnDirect(reference) {
+    if (_pollPayTimer) clearInterval(_pollPayTimer);
+    let essais = 0;
+    _pollPayTimer = setInterval(async () => {
+        essais++;
+        if (essais > 45) { // 3 minutes max (toutes les 4 secondes)
+            clearInterval(_pollPayTimer);
+            _pollPayTimer = null;
+            return;
+        }
+        try {
+            const res = await fetch(`php/paiement_status.php?ref=${encodeURIComponent(reference)}`, {
+                credentials: "same-origin"
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.statut === "paye") {
+                clearInterval(_pollPayTimer);
+                _pollPayTimer = null;
+                if (typeof data.coins === "number") mettreAJourSolde(data.coins, true);
+                _setShopFeedback(`🎉 Paiement confirmé ! +${data.coins_pack} 🪙 créditées sur ton compte !`, "ok");
+                showMsg(`🎉 Paiement confirmé ! +${data.coins_pack} 🪙 ajoutées à ton solde !`, "#22c55e");
+            } else if (data.statut === "echoue") {
+                clearInterval(_pollPayTimer);
+                _pollPayTimer = null;
+                _setShopFeedback("❌ Le paiement n'a pas abouti.", "err");
+            }
+        } catch (_) {}
+    }, 4000);
+}

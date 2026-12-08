@@ -58,43 +58,82 @@ if (!is_array($payload)) {
     exit;
 }
 
-// Extraction de la référence, du statut et du montant (racine ou sous-objet data)
+// Extraction de la référence, du statut et du montant (racine ou sous-objet data / amount.amount)
 $dataNode     = (isset($payload['data']) && is_array($payload['data'])) ? $payload['data'] : $payload;
 $reference    = trim((string) ($dataNode['reference'] ?? $payload['reference'] ?? ''));
 $providerTxId = trim((string) ($dataNode['id'] ?? $payload['id'] ?? ''));
 $status       = strtolower(trim((string) ($dataNode['status'] ?? $payload['status'] ?? $payload['event'] ?? '')));
-$amountCents  = (int) ($dataNode['amountCents'] ?? $payload['amountCents'] ?? 0);
-$amountFcfa   = $amountCents > 0 ? intdiv($amountCents, 100) : (int) ($dataNode['amount'] ?? $payload['amount'] ?? 0);
-$methodUsed   = strtoupper(trim((string) ($dataNode['paymentMethod'] ?? $payload['paymentMethod'] ?? '')));
 
-if ($reference === '' && $providerTxId === '') {
-    http_response_code(400);
-    echo json_encode(['ok' => false, 'erreur' => 'Référence introuvable dans le webhook.']);
-    exit;
+// Jèko envoie parfois amountCents, amount (entier) ou amount: { amount: 10000, currency: 'XOF' }
+$amountFcfa = 0;
+if (isset($dataNode['amountCents'])) {
+    $amountFcfa = intdiv((int) $dataNode['amountCents'], 100);
+} elseif (isset($payload['amountCents'])) {
+    $amountFcfa = intdiv((int) $payload['amountCents'], 100);
+} elseif (isset($dataNode['amount']) && is_array($dataNode['amount'])) {
+    $rawAmt = (int) ($dataNode['amount']['amount'] ?? 0);
+    $amountFcfa = ($rawAmt >= 10000 && $rawAmt % 100 === 0) ? intdiv($rawAmt, 100) : $rawAmt;
+} else {
+    $rawAmt = (int) ($dataNode['amount'] ?? $payload['amount'] ?? $dataNode['totalAmount'] ?? 0);
+    $amountFcfa = ($rawAmt >= 10000 && $rawAmt % 100 === 0) ? intdiv($rawAmt, 100) : $rawAmt;
 }
+
+$methodUsed = strtoupper(trim((string) ($dataNode['paymentMethod'] ?? $payload['paymentMethod'] ?? '')));
 
 $isSuccess = in_array($status, ['success', 'successful', 'paid', 'completed', 'succeeded', 'payment.success', 'transaction.completed'], true);
 $isFailed  = in_array($status, ['failed', 'error', 'cancelled', 'canceled', 'expired', 'refused', 'payment.failed'], true);
+
+if ($reference === '' && $providerTxId === '' && $amountFcfa <= 0) {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'erreur' => 'Données de transaction insuffisantes.']);
+    exit;
+}
 
 $conn = db_connect();
 $conn->begin_transaction();
 
 try {
+    $tx = null;
+
+    // 1. Recherche exacte par reference
     if ($reference !== '') {
-        $stTx = $conn->prepare('SELECT id, user_id, coins, montant_fcfa, statut FROM transactions WHERE reference = ? FOR UPDATE');
+        $stTx = $conn->prepare('SELECT id, reference, user_id, coins, montant_fcfa, statut FROM transactions WHERE reference = ? FOR UPDATE');
         $stTx->bind_param('s', $reference);
-    } else {
-        $stTx = $conn->prepare('SELECT id, user_id, coins, montant_fcfa, statut FROM transactions WHERE provider_tx_id = ? FOR UPDATE');
-        $stTx->bind_param('s', $providerTxId);
+        $stTx->execute();
+        $tx = $stTx->get_result()->fetch_assoc();
     }
-    $stTx->execute();
-    $tx = $stTx->get_result()->fetch_assoc();
+
+    // 2. Sinon par provider_tx_id
+    if (!$tx && $providerTxId !== '') {
+        $stTx = $conn->prepare('SELECT id, reference, user_id, coins, montant_fcfa, statut FROM transactions WHERE provider_tx_id = ? FOR UPDATE');
+        $stTx->bind_param('s', $providerTxId);
+        $stTx->execute();
+        $tx = $stTx->get_result()->fetch_assoc();
+    }
+
+    // 3. Sinon (Lien de paiement Jèko) : dernière transaction en_attente correspondant au montant (dans les 2 dernières heures)
+    if (!$tx && $amountFcfa > 0) {
+        $stTx = $conn->prepare("
+            SELECT id, reference, user_id, coins, montant_fcfa, statut
+            FROM transactions
+            WHERE statut = 'en_attente'
+              AND montant_fcfa = ?
+              AND created_at >= DATE_SUB(NOW(), INTERVAL 2 HOUR)
+            ORDER BY id DESC
+            LIMIT 1
+            FOR UPDATE
+        ");
+        $stTx->bind_param('i', $amountFcfa);
+        $stTx->execute();
+        $tx = $stTx->get_result()->fetch_assoc();
+    }
 
     if (!$tx) {
         $conn->rollback();
         $conn->close();
-        http_response_code(404);
-        echo json_encode(['ok' => false, 'erreur' => 'Transaction inconnue.']);
+        // Répondre 200 OK si c'est un autre paiement du magasin (ex: un don) pour éviter les retries Jèko
+        http_response_code(200);
+        echo json_encode(['ok' => true, 'statut' => 'ignore_aucune_commande_en_attente']);
         exit;
     }
 

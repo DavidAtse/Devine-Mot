@@ -23,6 +23,7 @@ function charger_config_paiement(): array {
         'api_key'        => getenv('JEKO_API_KEY') ?: '',
         'api_key_id'     => getenv('JEKO_API_KEY_ID') ?: '',
         'webhook_secret' => getenv('JEKO_WEBHOOK_SECRET') ?: '',
+        'payment_link'   => getenv('JEKO_PAYMENT_LINK') ?: getenv('PAYMENT_LINK') ?: 'https://pay.jeko.africa/pl/de22040e-0dc4-4558-870a-d08a4ffa8f79',
         'test_mode'      => null,
     ];
 
@@ -49,6 +50,9 @@ function charger_config_paiement(): array {
                 if ($cfg['webhook_secret'] === '' && !empty($loaded['JEKO_WEBHOOK_SECRET'])) {
                     $cfg['webhook_secret'] = (string) $loaded['JEKO_WEBHOOK_SECRET'];
                 }
+                if (!empty($loaded['JEKO_PAYMENT_LINK'])) {
+                    $cfg['payment_link'] = (string) $loaded['JEKO_PAYMENT_LINK'];
+                }
                 if (array_key_exists('JEKO_TEST_MODE', $loaded)) {
                     $cfg['test_mode'] = (bool) $loaded['JEKO_TEST_MODE'];
                 }
@@ -57,7 +61,7 @@ function charger_config_paiement(): array {
         }
     }
 
-    $cfg['configured'] = ($cfg['store_id'] !== '' && $cfg['api_key'] !== '' && $cfg['api_key_id'] !== '');
+    $cfg['configured'] = ($cfg['payment_link'] !== '');
 
     if ($cfg['test_mode'] === null) {
         $envTest = getenv('JEKO_TEST_MODE');

@@ -79,7 +79,7 @@ $reference   = 'IMOTS_' . date('YmdHis') . '_' . $userId . '_' . strtoupper(bin2
 // Enregistrer la transaction en attente côté serveur
 $stIns = $conn->prepare("
     INSERT INTO transactions (reference, user_id, pack_id, coins, montant_fcfa, moyen_paiement, provider, statut)
-    VALUES (?, ?, ?, ?, ?, ?, 'jeko', 'en_attente')
+    VALUES (?, ?, ?, ?, ?, ?, 'jeko_link', 'en_attente')
 ");
 $stIns->bind_param('siiiis', $reference, $userId, $packId, $coins, $montantFcfa, $moyen);
 if (!$stIns->execute()) {
@@ -89,80 +89,26 @@ if (!$stIns->execute()) {
     exit;
 }
 
-$payCfg  = charger_config_paiement();
-$baseUrl = url_base_site();
-
-// Si les clés API Jèko ne sont pas encore configurées, bascule propre en mode test
-if (!$payCfg['configured']) {
-    $conn->close();
-    echo json_encode([
-        'ok'           => true,
-        'mode'         => 'test',
-        'reference'    => $reference,
-        'pack_nom'     => $pack['nom'],
-        'coins'        => $coins,
-        'montant_fcfa' => $montantFcfa,
-        'moyen'        => $moyen,
-        'can_simulate' => (bool) ($user['is_admin'] ?? false),
-        'message'      => 'Mode Test actif : les clés API Jèko ne sont pas encore configurées sur le serveur.',
-    ]);
-    exit;
-}
-
-// Appel API Partner Jèko : POST /partner_api/payment_requests
-// Note : amountCents est exprimé en centimes (ex: 100 FCFA = 10000 centimes)
-$payload = [
-    'storeId'        => $payCfg['store_id'],
-    'amountCents'    => $montantFcfa * 100,
-    'currency'       => 'XOF',
-    'reference'      => $reference,
-    'paymentDetails' => [
-        'type' => 'redirect',
-        'data' => [
-            'paymentMethod' => $jekoMethodMap[$moyen],
-            'successUrl'    => $baseUrl . '/?payment_ref=' . rawurlencode($reference),
-            'errorUrl'      => $baseUrl . '/?payment_ref=' . rawurlencode($reference) . '&payment_err=1',
-        ],
-    ],
-];
-
-$resp = jeko_api_request('POST', '/partner_api/payment_requests', $payCfg, $payload);
-$data = $resp['data'] ?? null;
-
-if (!$resp['ok'] || !is_array($data) || empty($data['redirectUrl'])) {
-    $errMsg = $data['message'] ?? $data['error'] ?? ($resp['error'] ?? 'Erreur de communication avec Jèko.');
-    error_log('[iMots][Jeko init] Echec ref=' . $reference . ' : ' . json_encode($resp));
-
-    $stFail = $conn->prepare("UPDATE transactions SET statut = 'echoue', raw_webhook = ? WHERE reference = ?");
-    $rawErr = substr((string) ($resp['raw'] ?? $errMsg), 0, 2000);
-    $stFail->bind_param('ss', $rawErr, $reference);
-    $stFail->execute();
-    $conn->close();
-
-    http_response_code(502);
-    echo json_encode([
-        'ok'     => false,
-        'erreur' => 'Impossible d\'ouvrir le paiement Jèko : ' . $errMsg,
-    ]);
-    exit;
-}
-
-$redirectUrl  = (string) $data['redirectUrl'];
-$providerTxId = (string) ($data['id'] ?? '');
-
-if ($providerTxId !== '') {
-    $stTok = $conn->prepare('UPDATE transactions SET provider_tx_id = ? WHERE reference = ?');
-    $stTok->bind_param('ss', $providerTxId, $reference);
-    $stTok->execute();
-}
-
+$payCfg = charger_config_paiement();
 $conn->close();
+
+// Construction directe du lien de paiement Jèko (100, 200 ou 300 FCFA) — aucune API Partenaire requise
+$baseLink = trim((string) ($payCfg['payment_link'] ?? ''));
+if ($baseLink === '') {
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'erreur' => 'Lien de paiement Jèko non configuré.']);
+    exit;
+}
+
+$sep        = str_contains($baseLink, '?') ? '&' : '?';
+$paymentUrl = $baseLink . $sep . 'amount=' . $montantFcfa . '&reference=' . rawurlencode($reference);
 
 echo json_encode([
     'ok'           => true,
     'mode'         => 'live',
     'reference'    => $reference,
-    'payment_url'  => $redirectUrl,
+    'payment_url'  => $paymentUrl,
     'montant_fcfa' => $montantFcfa,
     'coins'        => $coins,
+    'pack_nom'     => $pack['nom'],
 ]);
