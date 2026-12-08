@@ -101,7 +101,7 @@ if ($baseLink === '') {
 }
 
 $sep        = str_contains($baseLink, '?') ? '&' : '?';
-$paymentUrl = $baseLink . $sep . 'amount=' . $montantFcfa . '&reference=' . rawurlencode($reference);
+$paymentUrl = $baseLink . $sep . 'amount=' . $montantFcfa;
 
 echo json_encode([
     'ok'           => true,
