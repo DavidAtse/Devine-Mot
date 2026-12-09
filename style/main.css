@@ -2608,3 +2608,312 @@ header img.logo-img:hover {
         opacity: 1 !important;
     }
 }
+
+
+/* ===================================================
+   COFFRE QUOTIDIEN, BOUTON SON & QUESTIONS ADMIN
+   =================================================== */
+.chest-badge {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: linear-gradient(135deg, rgba(247, 127, 0, 0.24), rgba(255, 215, 0, 0.22));
+    border: 1.5px solid rgba(255, 215, 0, 0.65);
+    color: #FFD700;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 13px;
+    font-weight: 900;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.chest-badge:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 16px rgba(255, 215, 0, 0.35);
+}
+
+.chest-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+    animation: pillBlink 1.1s infinite ease-in-out;
+}
+
+.sound-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(253, 248, 240, 0.08);
+    border: 1.5px solid rgba(253, 248, 240, 0.22);
+    color: var(--texte);
+    font-size: 15px;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.sound-toggle-btn:hover {
+    border-color: var(--orange);
+    background: rgba(247, 127, 0, 0.16);
+    transform: scale(1.06);
+}
+
+.sound-toggle-btn.muted {
+    opacity: 0.55;
+}
+
+.btn-sidebar-feedback {
+    width: 100%;
+    padding: 10px 12px;
+    margin: 0 0 10px;
+    border-radius: 11px;
+    border: 1.5px solid rgba(247, 127, 0, 0.5);
+    background: rgba(247, 127, 0, 0.12);
+    color: #FED7AA;
+    font-family: 'Nunito', sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.2s ease;
+}
+
+.btn-sidebar-feedback:hover {
+    transform: translateY(-1px);
+    background: rgba(247, 127, 0, 0.25);
+    color: #fff;
+}
+
+/* Modal Coffre Quotidien */
+.chest-modal-content {
+    max-width: 480px !important;
+    max-height: 92vh;
+    overflow-y: auto;
+    text-align: center;
+}
+
+.chest-subtitle,
+.feedback-subtitle {
+    font-size: 13.5px !important;
+    color: var(--gris) !important;
+    margin-bottom: 14px !important;
+    text-align: center;
+}
+
+.chest-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.chest-day-card {
+    padding: 10px 6px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1.5px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+}
+
+.chest-day-card.day-7 {
+    grid-column: span 2;
+    background: linear-gradient(135deg, rgba(247, 127, 0, 0.18), rgba(255, 215, 0, 0.18));
+    border-color: rgba(255, 215, 0, 0.45);
+}
+
+.chest-day-card.done {
+    background: rgba(0, 158, 96, 0.18);
+    border-color: rgba(0, 158, 96, 0.55);
+    opacity: 0.85;
+}
+
+.chest-day-card.today {
+    border-color: #FFD700;
+    background: rgba(247, 127, 0, 0.22);
+    box-shadow: 0 0 16px rgba(255, 215, 0, 0.3);
+    transform: scale(1.03);
+}
+
+.chest-day-num {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--gris);
+}
+
+.chest-day-amt {
+    font-family: 'Paytone One', sans-serif;
+    font-size: 16px;
+    color: #FFD700;
+}
+
+.chest-day-status {
+    font-size: 11px;
+    font-weight: 800;
+    color: #4ade80;
+}
+
+.btn-chest-claim {
+    width: 100%;
+    padding: 14px 16px;
+    border: none;
+    border-radius: 13px;
+    background: linear-gradient(135deg, #F77F00, #FFD700);
+    color: #1A1008;
+    font-family: 'Paytone One', sans-serif;
+    font-size: 16px;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(247, 127, 0, 0.4);
+    transition: transform 0.15s ease, opacity 0.2s ease;
+}
+
+.btn-chest-claim:hover:not(:disabled) {
+    transform: translateY(-2px);
+}
+
+.btn-chest-claim:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    background: rgba(255, 255, 255, 0.15);
+    color: var(--texte);
+    box-shadow: none;
+}
+
+/* Modal Questions & Suggestions */
+.feedback-modal-content {
+    max-width: 500px !important;
+    max-height: 92vh;
+    overflow-y: auto;
+}
+
+.fb-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 12px;
+    justify-content: center;
+}
+
+.fb-cat-pill {
+    cursor: pointer;
+}
+
+.fb-cat-pill input {
+    display: none;
+}
+
+.fb-cat-pill span {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--texte);
+    transition: all 0.2s ease;
+}
+
+.fb-cat-pill input:checked + span {
+    background: rgba(247, 127, 0, 0.22);
+    border-color: var(--orange);
+    color: var(--or);
+}
+
+#feedbackText {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 2px solid rgba(247, 127, 0, 0.28);
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--texte);
+    font-family: 'Nunito', sans-serif;
+    font-size: 15px;
+    resize: vertical;
+    margin-bottom: 12px;
+    outline: none;
+}
+
+#feedbackText:focus {
+    border-color: var(--orange);
+    box-shadow: 0 0 0 3px rgba(247, 127, 0, 0.18);
+}
+
+.fb-history-wrap {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.14);
+}
+
+.fb-history-wrap h4 {
+    font-family: 'Paytone One', sans-serif;
+    font-size: 14px;
+    color: var(--orange);
+    margin-bottom: 10px;
+}
+
+.fb-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.fb-item {
+    background: rgba(0, 0, 0, 0.26);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 11px;
+    padding: 10px 12px;
+    font-size: 13px;
+    text-align: left;
+}
+
+.fb-item-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--gris);
+    margin-bottom: 5px;
+}
+
+.fb-item-msg {
+    color: var(--texte);
+    line-height: 1.45;
+    white-space: pre-wrap;
+}
+
+.fb-item-reply {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: rgba(0, 158, 96, 0.16);
+    border-left: 3px solid #22c55e;
+    color: #bbf7d0;
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.fb-empty {
+    font-size: 12.5px !important;
+    color: var(--gris) !important;
+    text-align: center;
+}
+
+@media (max-width: 480px) {
+    .chest-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+    .chest-day-card.day-7 {
+        grid-column: span 3;
+    }
+}

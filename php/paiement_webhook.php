@@ -60,13 +60,22 @@ if (!is_array($payload)) {
     exit;
 }
 
-// Extraction de la référence, du statut et du montant (racine ou sous-objet data / amount.amount)
+// Extraction de la référence, du statut, du storeId et du montant (doc officielle Jèko)
+$jekoEvent    = strtolower(trim((string) ($_SERVER['HTTP_JEKO_EVENT'] ?? '')));
 $dataNode     = (isset($payload['data']) && is_array($payload['data'])) ? $payload['data'] : $payload;
 $reference    = trim((string) ($dataNode['reference'] ?? $payload['reference'] ?? ''));
 $providerTxId = trim((string) ($dataNode['id'] ?? $payload['id'] ?? ''));
-$status       = strtolower(trim((string) ($dataNode['status'] ?? $payload['status'] ?? $payload['event'] ?? '')));
+$storeIdRecv  = trim((string) ($dataNode['storeId'] ?? $payload['storeId'] ?? ''));
+$status       = strtolower(trim((string) ($dataNode['status'] ?? $payload['status'] ?? $payload['event'] ?? $jekoEvent)));
 
-// Jèko envoie parfois amountCents, amount (entier) ou amount: { amount: 10000, currency: 'XOF' }
+// Vérifier que le webhook appartient bien au magasin iMots game si storeId est fourni
+if ($storeIdRecv !== '' && !empty($payCfg['store_id']) && !hash_equals($payCfg['store_id'], $storeIdRecv)) {
+    http_response_code(200);
+    echo json_encode(['ok' => true, 'statut' => 'ignore_autre_magasin']);
+    exit;
+}
+
+// Jèko envoie amount: { amount: 10000, currency: 'XOF' } (en centimes : 10000 = 100 FCFA)
 $amountFcfa = 0;
 if (isset($dataNode['amountCents'])) {
     $amountFcfa = intdiv((int) $dataNode['amountCents'], 100);
@@ -74,16 +83,17 @@ if (isset($dataNode['amountCents'])) {
     $amountFcfa = intdiv((int) $payload['amountCents'], 100);
 } elseif (isset($dataNode['amount']) && is_array($dataNode['amount'])) {
     $rawAmt = (int) ($dataNode['amount']['amount'] ?? 0);
-    $amountFcfa = ($rawAmt >= 10000 && $rawAmt % 100 === 0) ? intdiv($rawAmt, 100) : $rawAmt;
+    $amountFcfa = ($rawAmt >= 1000 && $rawAmt % 100 === 0) ? intdiv($rawAmt, 100) : $rawAmt;
 } else {
     $rawAmt = (int) ($dataNode['amount'] ?? $payload['amount'] ?? $dataNode['totalAmount'] ?? 0);
-    $amountFcfa = ($rawAmt >= 10000 && $rawAmt % 100 === 0) ? intdiv($rawAmt, 100) : $rawAmt;
+    $amountFcfa = ($rawAmt >= 1000 && $rawAmt % 100 === 0) ? intdiv($rawAmt, 100) : $rawAmt;
 }
 
 $methodUsed = strtoupper(trim((string) ($dataNode['paymentMethod'] ?? $payload['paymentMethod'] ?? '')));
 
-$isSuccess = in_array($status, ['success', 'successful', 'paid', 'completed', 'succeeded', 'payment.success', 'transaction.completed'], true);
-$isFailed  = in_array($status, ['failed', 'error', 'cancelled', 'canceled', 'expired', 'refused', 'payment.failed'], true);
+$isSuccess = in_array($status, ['success', 'successful', 'paid', 'completed', 'succeeded', 'payment.success', 'transaction.completed', 'transaction_completed'], true)
+          || in_array($jekoEvent, ['transaction_completed', 'transaction.completed', 'payment.success'], true);
+$isFailed  = in_array($status, ['failed', 'error', 'cancelled', 'canceled', 'expired', 'refused', 'payment.failed', 'transaction_failed'], true);
 
 if ($reference === '' && $providerTxId === '' && $amountFcfa <= 0) {
     http_response_code(400);

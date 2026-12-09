@@ -239,6 +239,9 @@ $conn->close();
                 <button type="button" class="btn-sidebar-invite" onclick="ouvrirParrainage()">
                     🤝 Inviter un ami (+<?= COINS_BONUS_PARRAINAGE ?> 🪙)
                 </button>
+                <button type="button" class="btn-sidebar-feedback" onclick="ouvrirFeedbackModal()">
+                    💬 Questions & Suggestions
+                </button>
                 <p>Bonne chance ! 💪</p>
             </div>
         </div>
@@ -284,9 +287,17 @@ $conn->close();
                         <span id="coinBalance"><?= $userCoins ?></span>
                         <span class="coin-plus">+</span>
                     </button>
+                    <button type="button" id="chestBtn" class="chest-badge" onclick="ouvrirCoffreModal()" title="Coffre quotidien gratuit">
+                        <span>🎁</span>
+                        <span class="chest-label">Coffre</span>
+                        <span id="chestDot" class="chest-dot" style="display:none;"></span>
+                    </button>
                     <span id="streakBadge" class="streak-badge" <?= $userStreak > 0 ? '' : 'style="display:none;"' ?> title="Série de jours consécutifs">
                         🔥 <span id="streakCount"><?= $userStreak ?></span>j
                     </span>
+                    <button type="button" id="soundToggleBtn" class="sound-toggle-btn" onclick="toggleSoundEffects()" title="Activer / désactiver les sons">
+                        🔊
+                    </button>
                 </div>
             </header>
 
@@ -478,6 +489,74 @@ $conn->close();
                     <p class="def-footer">iMots CI &#127464;&#127470;</p>
                 </div>
             </div>
+
+    <!-- MODAL COFFRE QUOTIDIEN (7 jours progressifs) -->
+    <div class="modal" id="chestModal">
+        <div class="modal-content chest-modal-content">
+            <span class="close" data-close="chestModal">&times;</span>
+            <div class="def-header">
+                <span class="def-icon emoji-bounce" style="font-size:44px;">🎁</span>
+                <h3 style="font-size:21px; color:var(--or);">Coffre Quotidien</h3>
+            </div>
+            <p class="chest-subtitle">Connecte-toi chaque jour pour rafler de plus en plus de pièces gratuites ! 🇨🇮</p>
+            <div class="chest-grid" id="chestGrid">
+                <!-- Généré par JS -->
+            </div>
+            <div id="chestFeedback" class="shop-feedback" style="display:none;"></div>
+            <button type="button" id="btnClaimChest" class="btn-chest-claim" onclick="reclamerCoffre()">
+                🎁 Ouvrir mon coffre du jour
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL QUESTIONS & SUGGESTIONS VERS L'ADMIN -->
+    <div class="modal" id="feedbackModal">
+        <div class="modal-content feedback-modal-content">
+            <span class="close" data-close="feedbackModal">&times;</span>
+            <div class="def-header">
+                <span class="def-icon" style="font-size:38px;">💬</span>
+                <h3 style="font-size:20px; color:var(--orange);">Questions & Suggestions</h3>
+            </div>
+            <p class="feedback-subtitle">Une idée pour améliorer iMots, un mot ivoirien à proposer ou une question ? Écris directement à l'admin !</p>
+
+            <form id="feedbackForm" onsubmit="envoyerFeedback(event)">
+                <div class="fb-cats">
+                    <label class="fb-cat-pill">
+                        <input type="radio" name="fb_cat" value="suggestion" checked>
+                        <span>💡 Suggestion</span>
+                    </label>
+                    <label class="fb-cat-pill">
+                        <input type="radio" name="fb_cat" value="question">
+                        <span>❓ Question</span>
+                    </label>
+                    <label class="fb-cat-pill">
+                        <input type="radio" name="fb_cat" value="mot_propose">
+                        <span>📝 Proposer un mot</span>
+                    </label>
+                    <label class="fb-cat-pill">
+                        <input type="radio" name="fb_cat" value="bug">
+                        <span>🐞 Bug</span>
+                    </label>
+                </div>
+
+                <textarea id="feedbackText" rows="3" maxlength="1000" required
+                    placeholder="Écris ta question, ton idée ou le mot ivoirien que tu veux voir dans le jeu…"></textarea>
+
+                <div id="feedbackStatus" class="shop-feedback" style="display:none;"></div>
+
+                <button type="submit" id="btnSendFeedback" class="btn-principal" style="width:100%;padding:13px;border-radius:12px;font-size:15px;">
+                    📨 Envoyer à l'admin
+                </button>
+            </form>
+
+            <div class="fb-history-wrap">
+                <h4>📬 Mes messages & réponses</h4>
+                <div id="feedbackHistoryList" class="fb-history-list">
+                    <p class="fb-empty">Chargement…</p>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- MODAL PARRAINAGE WHATSAPP (+25 pièces par ami) -->
     <div class="modal" id="referralModal">
@@ -681,7 +760,7 @@ $conn->close();
         };
         window.coinPacks     = <?= json_encode($coinPacks, JSON_UNESCAPED_UNICODE) ?>;
     </script>
-    <script src="js/main.js?v=20261208"></script>
+    <script src="js/main.js?v=20261209"></script>
 
     <!-- BANNIERE PWA -->
     <div id="pwaInstallBanner" style="display:none; position:fixed; bottom:20px; left:50%; transform:translateX(-50%); width:90%; max-width:400px; background:var(--sombre2); border: 2px solid var(--vert); border-radius:12px; padding:15px; box-shadow:0 10px 30px rgba(0,0,0,0.5); z-index:9999; text-align:center;">

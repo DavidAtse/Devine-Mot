@@ -482,6 +482,7 @@ bouton.addEventListener("click", async () => {
         }
 
         if (data.gagne) {
+            if (typeof playSound === "function") playSound("win");
             const totalGain = (data.coins_gagnes || 0) + (data.bonus_serie || 0) + (data.bonus_top3 || 0) + (data.bonus_parrainage || 0);
             bloquerJeu(numEssai, totalGain, {
                 bonusSerie: data.bonus_serie || 0,
@@ -497,6 +498,9 @@ bouton.addEventListener("click", async () => {
             _montrerBoutonDef(true);
             setTimeout(() => afficherDefinition(motFinal, data.definition || '', data.est_partenaire), 2500);
         } else {
+            if (typeof playSound === "function") {
+                playSound(parseFloat(data.score || 0) >= 75 ? "hot" : "tile");
+            }
             clearMsg();
         }
 
@@ -1607,3 +1611,291 @@ function _surveillerPaiementEnDirect(reference) {
         } catch (_) {}
     }, 4000);
 }
+
+
+// ===================================================
+// EFFETS SONORES LÉGERS (WEB AUDIO API — ON/OFF)
+// ===================================================
+const KEY_SOUND_PREF = "imots_sound_enabled";
+let _soundEnabled = localStorage.getItem(KEY_SOUND_PREF) !== "0";
+let _audioCtx = null;
+
+function _getAudioCtx() {
+    if (!_audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) _audioCtx = new Ctx();
+    }
+    if (_audioCtx && _audioCtx.state === "suspended") {
+        _audioCtx.resume().catch(() => {});
+    }
+    return _audioCtx;
+}
+
+function _playTone(freq, duration, type = "sine", vol = 0.08, delay = 0) {
+    if (!_soundEnabled) return;
+    const ctx = _getAudioCtx();
+    if (!ctx) return;
+    try {
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t0   = ctx.currentTime + delay;
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + duration + 0.02);
+    } catch (_) {}
+}
+
+window.playSound = function(kind) {
+    if (!_soundEnabled) return;
+    if (kind === "tile") {
+        _playTone(520, 0.09, "triangle", 0.07, 0);
+        _playTone(680, 0.08, "sine", 0.06, 0.06);
+    } else if (kind === "hot") {
+        _playTone(587, 0.10, "triangle", 0.08, 0);
+        _playTone(784, 0.12, "triangle", 0.09, 0.07);
+        _playTone(988, 0.14, "sine", 0.08, 0.14);
+    } else if (kind === "coin") {
+        _playTone(988, 0.09, "sine", 0.08, 0);
+        _playTone(1319, 0.18, "sine", 0.09, 0.08);
+    } else if (kind === "win") {
+        _playTone(523, 0.12, "triangle", 0.09, 0);
+        _playTone(659, 0.12, "triangle", 0.09, 0.10);
+        _playTone(784, 0.14, "triangle", 0.10, 0.20);
+        _playTone(1047, 0.28, "sine", 0.11, 0.32);
+    } else if (kind === "error") {
+        _playTone(220, 0.12, "sawtooth", 0.05, 0);
+    }
+};
+
+function _updateSoundButtonUI() {
+    const btn = document.getElementById("soundToggleBtn");
+    if (!btn) return;
+    btn.textContent = _soundEnabled ? "🔊" : "🔇";
+    btn.classList.toggle("muted", !_soundEnabled);
+    btn.title = _soundEnabled ? "Sons activés (cliquer pour couper)" : "Sons coupés (cliquer pour activer)";
+}
+
+window.toggleSoundEffects = function() {
+    _soundEnabled = !_soundEnabled;
+    localStorage.setItem(KEY_SOUND_PREF, _soundEnabled ? "1" : "0");
+    _updateSoundButtonUI();
+    if (_soundEnabled) playSound("coin");
+};
+
+// ===================================================
+// COFFRE QUOTIDIEN (7 JOURS PROGRESSIFS)
+// ===================================================
+let _chestState = null;
+
+async function chargerEtatCoffre() {
+    try {
+        const res = await fetch("php/coffre.php", { credentials: "same-origin" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.ok) return;
+        _chestState = data;
+        const dot = document.getElementById("chestDot");
+        if (dot) dot.style.display = data.disponible ? "inline-block" : "none";
+        _renderChestModal();
+    } catch (_) {}
+}
+
+function _renderChestModal() {
+    if (!_chestState) return;
+    const grid = document.getElementById("chestGrid");
+    const btn  = document.getElementById("btnClaimChest");
+    if (!grid) return;
+
+    const paliers   = _chestState.paliers || {1:5, 2:10, 3:15, 4:20, 5:25, 6:35, 7:50};
+    const jourAct   = _chestState.jour_actuel || 1;
+    const dispo     = !!_chestState.disponible;
+
+    grid.innerHTML = "";
+    for (let d = 1; d <= 7; d++) {
+        const card = document.createElement("div");
+        const isDone  = dispo ? (d < jourAct) : (d <= jourAct);
+        const isToday = dispo && (d === jourAct);
+        card.className = "chest-day-card" + (d === 7 ? " day-7" : "") + (isDone ? " done" : "") + (isToday ? " today" : "");
+        card.innerHTML = `
+            <span class="chest-day-num">Jour ${d}</span>
+            <span class="chest-day-amt">+${paliers[d]} 🪙</span>
+            <span class="chest-day-status">${isDone ? "✅ Pris" : (isToday ? "🎁 Dispo !" : "🔒")}</span>
+        `;
+        grid.appendChild(card);
+    }
+
+    if (btn) {
+        if (dispo) {
+            btn.disabled = false;
+            btn.textContent = `🎁 Ouvrir mon coffre Jour ${jourAct} (+${paliers[jourAct]} 🪙)`;
+        } else {
+            btn.disabled = true;
+            btn.textContent = "✅ Déjà ouvert aujourd'hui · Reviens demain !";
+        }
+    }
+}
+
+window.ouvrirCoffreModal = async function() {
+    const modal = document.getElementById("chestModal");
+    if (!modal) return;
+    const fb = document.getElementById("chestFeedback");
+    if (fb) fb.style.display = "none";
+    modal.style.display = "flex";
+    await chargerEtatCoffre();
+};
+
+window.reclamerCoffre = async function() {
+    const btn = document.getElementById("btnClaimChest");
+    const fb  = document.getElementById("chestFeedback");
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch("php/coffre.php", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-CSRF-Token": window.csrfToken }
+        });
+        const data = await res.json();
+        if (typeof data.coins === "number") mettreAJourSolde(data.coins, !!data.ok);
+
+        if (data.ok) {
+            playSound("coin");
+            if (fb) {
+                fb.className = "shop-feedback ok";
+                fb.textContent = data.message || `🎁 +${data.coins_gagnes} 🪙 gagnées !`;
+                fb.style.display = "block";
+            }
+            const dot = document.getElementById("chestDot");
+            if (dot) dot.style.display = "none";
+            await chargerEtatCoffre();
+        } else {
+            playSound("error");
+            if (fb) {
+                fb.className = "shop-feedback info";
+                fb.textContent = data.erreur || "Coffre déjà ouvert aujourd'hui.";
+                fb.style.display = "block";
+            }
+        }
+    } catch (_) {
+        if (fb) {
+            fb.className = "shop-feedback err";
+            fb.textContent = "Erreur réseau. Réessaie.";
+            fb.style.display = "block";
+        }
+        if (btn) btn.disabled = false;
+    }
+};
+
+// ===================================================
+// BOÎTE À QUESTIONS & SUGGESTIONS VERS L'ADMIN
+// ===================================================
+const _FB_CAT_LABELS = {
+    suggestion:  "💡 Suggestion",
+    question:    "❓ Question",
+    mot_propose: "📝 Mot proposé",
+    bug:         "🐞 Bug"
+};
+
+window.ouvrirFeedbackModal = function() {
+    const modal = document.getElementById("feedbackModal");
+    if (!modal) return;
+    const st = document.getElementById("feedbackStatus");
+    if (st) st.style.display = "none";
+    modal.style.display = "flex";
+    chargerMesMessages();
+};
+
+async function chargerMesMessages() {
+    const list = document.getElementById("feedbackHistoryList");
+    if (!list) return;
+    try {
+        const res = await fetch("php/feedback.php", { credentials: "same-origin" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.messages) || data.messages.length === 0) {
+            list.innerHTML = '<p class="fb-empty">Aucun message envoyé pour l\'instant.</p>';
+            return;
+        }
+        list.innerHTML = "";
+        data.messages.forEach(m => {
+            const div = document.createElement("div");
+            div.className = "fb-item";
+            const meta = document.createElement("div");
+            meta.className = "fb-item-meta";
+            const catSpan = document.createElement("span");
+            catSpan.textContent = _FB_CAT_LABELS[m.categorie] || m.categorie;
+            const dateSpan = document.createElement("span");
+            dateSpan.textContent = m.created_at ? m.created_at.slice(0, 16) : "";
+            meta.appendChild(catSpan);
+            meta.appendChild(dateSpan);
+
+            const body = document.createElement("div");
+            body.className = "fb-item-msg";
+            body.textContent = m.message || "";
+
+            div.appendChild(meta);
+            div.appendChild(body);
+
+            if (m.reponse_admin && m.reponse_admin.trim()) {
+                const rep = document.createElement("div");
+                rep.className = "fb-item-reply";
+                rep.textContent = "👑 Réponse Admin : " + m.reponse_admin;
+                div.appendChild(rep);
+            }
+            list.appendChild(div);
+        });
+    } catch (_) {
+        list.innerHTML = '<p class="fb-empty">Impossible de charger l\'historique.</p>';
+    }
+}
+
+window.envoyerFeedback = async function(e) {
+    e.preventDefault();
+    const ta  = document.getElementById("feedbackText");
+    const btn = document.getElementById("btnSendFeedback");
+    const st  = document.getElementById("feedbackStatus");
+    const cat = document.querySelector('input[name="fb_cat"]:checked')?.value || "suggestion";
+    const msg = (ta?.value || "").trim();
+
+    if (msg.length < 5) {
+        if (st) { st.className = "shop-feedback err"; st.textContent = "Écris au moins 5 caractères."; st.style.display = "block"; }
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch("php/feedback.php", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRF-Token": window.csrfToken
+            },
+            body: `categorie=${encodeURIComponent(cat)}&message=${encodeURIComponent(msg)}`
+        });
+        const data = await res.json();
+        if (data.ok) {
+            playSound("coin");
+            if (ta) ta.value = "";
+            if (st) { st.className = "shop-feedback ok"; st.textContent = data.message || "✅ Envoyé !"; st.style.display = "block"; }
+            chargerMesMessages();
+        } else {
+            playSound("error");
+            if (st) { st.className = "shop-feedback err"; st.textContent = data.erreur || "Erreur lors de l'envoi."; st.style.display = "block"; }
+        }
+    } catch (_) {
+        if (st) { st.className = "shop-feedback err"; st.textContent = "Erreur réseau."; st.style.display = "block"; }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+    _updateSoundButtonUI();
+    chargerEtatCoffre();
+});

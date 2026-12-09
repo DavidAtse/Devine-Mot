@@ -444,6 +444,30 @@ function _assurer_schema_creneaux(mysqli $conn): void {
         if ($rRefRew && $rRefRew->num_rows === 0) {
             $conn->query("ALTER TABLE users ADD COLUMN referral_rewarded TINYINT(1) NOT NULL DEFAULT 0 AFTER referred_by");
         }
+
+        // Migration coffre quotidien + messages admin (2026-12-09)
+        $rChestDay = $conn->query("SHOW COLUMNS FROM users LIKE 'daily_chest_day'");
+        if ($rChestDay && $rChestDay->num_rows === 0) {
+            $conn->query("ALTER TABLE users ADD COLUMN daily_chest_day TINYINT NOT NULL DEFAULT 0 AFTER referral_rewarded");
+        }
+        $rChestLast = $conn->query("SHOW COLUMNS FROM users LIKE 'daily_chest_last'");
+        if ($rChestLast && $rChestLast->num_rows === 0) {
+            $conn->query("ALTER TABLE users ADD COLUMN daily_chest_last DATE DEFAULT NULL AFTER daily_chest_day");
+        }
+        $conn->query("CREATE TABLE IF NOT EXISTS `messages_admin` (
+            `id` INT NOT NULL AUTO_INCREMENT,
+            `user_id` INT NOT NULL,
+            `username` VARCHAR(60) NOT NULL,
+            `categorie` VARCHAR(30) NOT NULL DEFAULT 'suggestion',
+            `message` TEXT NOT NULL,
+            `reponse_admin` TEXT DEFAULT NULL,
+            `statut` ENUM('nouveau', 'lu', 'repondu') NOT NULL DEFAULT 'nouveau',
+            `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            `repondu_at` DATETIME DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            KEY `idx_msg_user` (`user_id`, `created_at`),
+            KEY `idx_msg_statut` (`statut`, `created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     } catch (Throwable $e) {
         error_log('[iMots] Migration créneaux : ' . $e->getMessage());
     }

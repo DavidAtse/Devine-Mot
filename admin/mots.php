@@ -122,6 +122,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    // --- Messages / Suggestions des joueurs : répondre, marquer lu ou supprimer ---
+    if ($action === 'repondre_message') {
+        $msgId   = (int) ($_POST['message_id'] ?? 0);
+        $reponse = trim($_POST['reponse_admin'] ?? '');
+        if ($msgId > 0 && $reponse !== '') {
+            $now = date('Y-m-d H:i:s');
+            $upd = $conn->prepare("UPDATE messages_admin SET reponse_admin = ?, statut = 'repondu', repondu_at = ? WHERE id = ?");
+            $upd->bind_param('ssi', $reponse, $now, $msgId);
+            if ($upd->execute()) {
+                $message = '💬 Réponse envoyée au joueur !';
+            }
+        } else {
+            $erreur = 'Veuillez écrire une réponse avant d\'envoyer.';
+        }
+    }
+
+    if ($action === 'marquer_lu_message') {
+        $msgId = (int) ($_POST['message_id'] ?? 0);
+        if ($msgId > 0) {
+            $upd = $conn->prepare("UPDATE messages_admin SET statut = 'lu' WHERE id = ? AND statut = 'nouveau'");
+            $upd->bind_param('i', $msgId);
+            $upd->execute();
+            $message = '✅ Message marqué comme lu.';
+        }
+    }
+
+    if ($action === 'supprimer_message') {
+        $msgId = (int) ($_POST['message_id'] ?? 0);
+        if ($msgId > 0) {
+            $del = $conn->prepare('DELETE FROM messages_admin WHERE id = ?');
+            $del->bind_param('i', $msgId);
+            $del->execute();
+            $message = '🗑️ Message supprimé.';
+        }
+    }
+
     // --- Supprimer un don ---
     if ($action === 'supprimer_don') {
         $donId = (int)($_POST['don_id'] ?? 0);
@@ -410,6 +446,17 @@ $joueurs = $conn->query("
     GROUP BY u.id
     ORDER BY u.id ASC
 ")->fetch_all(MYSQLI_ASSOC);
+
+// Messages & Suggestions des joueurs
+$messagesAdmin = [];
+$nbMsgNouveaux = 0;
+$resMsgs = $conn->query("SELECT id, user_id, username, categorie, message, reponse_admin, statut, created_at, repondu_at FROM messages_admin ORDER BY FIELD(statut, 'nouveau', 'lu', 'repondu'), id DESC LIMIT 50");
+if ($resMsgs) {
+    $messagesAdmin = $resMsgs->fetch_all(MYSQLI_ASSOC);
+    foreach ($messagesAdmin as $ma) {
+        if (($ma['statut'] ?? '') === 'nouveau') $nbMsgNouveaux++;
+    }
+}
 
 $conn->close();
 ?>
@@ -1242,6 +1289,86 @@ $conn->close();
                 </tbody>
             </table>
         </div>
+    </div>
+
+    <!-- MESSAGES & SUGGESTIONS DES JOUEURS -->
+    <div class="card" id="sectionMessages" style="margin-top:22px;">
+        <h2 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+            <span>💬 Messages & Suggestions des joueurs</span>
+            <?php if ($nbMsgNouveaux > 0): ?>
+                <span style="background:var(--orange);color:#1A1008;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:900;">
+                    <?= $nbMsgNouveaux ?> nouveau<?= $nbMsgNouveaux > 1 ? 'x' : '' ?>
+                </span>
+            <?php endif; ?>
+        </h2>
+
+        <?php if (empty($messagesAdmin)): ?>
+            <p style="color:var(--gris);font-size:13.5px;">Aucun message ou suggestion reçu pour le moment.</p>
+        <?php else: ?>
+            <?php
+            $catLabels = [
+                'suggestion'  => '💡 Suggestion',
+                'question'    => '❓ Question',
+                'mot_propose' => '📝 Mot proposé',
+                'bug'         => '🐞 Bug',
+            ];
+            ?>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+                <?php foreach ($messagesAdmin as $m): ?>
+                    <div style="background:rgba(253,248,240,0.04);border:1.5px solid <?= $m['statut'] === 'nouveau' ? 'rgba(247,127,0,0.6)' : 'rgba(255,255,255,0.08)' ?>;border-radius:12px;padding:14px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:12px;">
+                            <span>
+                                <strong style="color:var(--orange);font-size:14px;">👤 <?= htmlspecialchars($m['username']) ?></strong>
+                                &nbsp;·&nbsp;
+                                <span style="background:rgba(247,127,0,0.16);color:#FFD700;padding:2px 8px;border-radius:999px;font-weight:800;">
+                                    <?= $catLabels[$m['categorie']] ?? htmlspecialchars($m['categorie']) ?>
+                                </span>
+                                &nbsp;·&nbsp;
+                                <span style="color:<?= $m['statut'] === 'nouveau' ? '#fb923c' : ($m['statut'] === 'repondu' ? '#4ade80' : '#94a3b8') ?>;font-weight:800;text-transform:uppercase;">
+                                    <?= htmlspecialchars($m['statut']) ?>
+                                </span>
+                            </span>
+                            <span style="color:var(--gris);"><?= htmlspecialchars(substr($m['created_at'], 0, 16)) ?></span>
+                        </div>
+
+                        <p style="font-size:14px;line-height:1.5;margin-bottom:10px;white-space:pre-wrap;"><?= htmlspecialchars($m['message']) ?></p>
+
+                        <?php if (!empty($m['reponse_admin'])): ?>
+                            <div style="background:rgba(0,158,96,0.16);border-left:3px solid #22c55e;padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:13px;color:#bbf7d0;">
+                                <strong>👑 Ta réponse :</strong> <?= htmlspecialchars($m['reponse_admin']) ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <form method="POST" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="action" value="repondre_message">
+                            <input type="hidden" name="message_id" value="<?= (int) $m['id'] ?>">
+                            <input type="text" name="reponse_admin" value="<?= htmlspecialchars($m['reponse_admin'] ?? '') ?>"
+                                   placeholder="Écris ta réponse au joueur…"
+                                   style="flex:1;min-width:200px;padding:8px 10px;border-radius:8px;border:1px solid rgba(247,127,0,0.3);background:rgba(0,0,0,0.3);color:#fff;font-size:13px;">
+                            <button type="submit" class="btn btn-vert" style="padding:8px 12px;font-size:12.5px;">📨 Répondre</button>
+                        </form>
+
+                        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+                            <?php if ($m['statut'] === 'nouveau'): ?>
+                                <form method="POST" style="display:inline;">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="action" value="marquer_lu_message">
+                                    <input type="hidden" name="message_id" value="<?= (int) $m['id'] ?>">
+                                    <button type="submit" class="btn" style="padding:5px 10px;font-size:11.5px;background:rgba(255,255,255,0.08);color:#ddd;">👁️ Marquer lu</button>
+                                </form>
+                            <?php endif; ?>
+                            <form method="POST" style="display:inline;" onsubmit="return confirm('Supprimer ce message ?');">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="action" value="supprimer_message">
+                                <input type="hidden" name="message_id" value="<?= (int) $m['id'] ?>">
+                                <button type="submit" class="btn" style="padding:5px 10px;font-size:11.5px;background:rgba(229,62,62,0.2);color:#fca5a5;">🗑️ Supprimer</button>
+                            </form>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
     </div>
 
 </div>
