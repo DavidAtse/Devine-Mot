@@ -145,7 +145,7 @@ function verifier_maintenance(string $scope = 'all'): void {
     }
 }
 
-define('GAME_LAUNCH_DATE', '2026-10-09'); // Lancement officiel aujourd'hui = Jour #1 !
+define('GAME_LAUNCH_DATE', '2027-01-01'); // Lancement officiel : 1er janvier 2027 !
 define('TIMEZONE', 'Africa/Abidjan');
 
 // =============================================
@@ -200,11 +200,21 @@ function db_connect(): mysqli {
 }
 
 /**
- * Retourne le numéro du jour depuis la date de lancement.
+ * Indique si la date de lancement officiel (2027-01-01) est atteinte.
+ */
+function jeu_est_lance(): bool {
+    return date('Y-m-d') >= GAME_LAUNCH_DATE;
+}
+
+/**
+ * Retourne le numéro du jour depuis la date de lancement (0 tant que le lancement n'a pas eu lieu).
  */
 function jour_numero(): int {
     $launch = new DateTime(GAME_LAUNCH_DATE);
     $today  = new DateTime(date('Y-m-d'));
+    if ($today < $launch) {
+        return 0;
+    }
     return (int) $launch->diff($today)->days;
 }
 /**
@@ -272,14 +282,7 @@ function _assurer_schema_creneaux(mysqli $conn): void {
             KEY `idx_statut` (`statut`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-        // Rétroactivité : insère les 3 premiers dons reçus avant la mise en place du système si la table est vide
-        $chkDons = $conn->query("SELECT COUNT(*) FROM `dons`");
-        if ($chkDons && (int)$chkDons->fetch_row()[0] === 0) {
-            $conn->query("INSERT INTO `dons` (`donateur`, `montant`, `moyen`, `statut`, `source`, `created_at`) VALUES
-                ('Soutien Wave (Reçu)', 1000, 'Wave', 'confirme', 'manuel', '2026-10-04 14:30:00'),
-                ('Soutien Wave (Reçu)', 500, 'Wave', 'confirme', 'manuel', '2026-10-05 10:15:00'),
-                ('Soutien Wave (Reçu)', 500, 'Wave', 'confirme', 'manuel', '2026-10-05 18:20:00')");
-        }
+        // Auto-seed des 3 anciens dons désactivé pour permettre un tableau de bord à 0 FCFA au lancement 2027
 
         // Rétroactivité / Nettoyage : les clics enregistrés depuis le site non validés passent en 'en_attente'
         $conn->query("UPDATE `dons` SET `statut` = 'en_attente' WHERE `source` = 'site' AND `statut` = 'confirme'");
@@ -590,6 +593,11 @@ function modifier_pieces(mysqli $conn, int $userId, int $delta, string $raison, 
  * Sinon, un mot disponible est choisi et verrouillé dans mots_du_jour.
  */
 function assigner_mot_creneau(mysqli $conn, string $date, int $creneau): string {
+    // Bloqué à zéro avant la date de lancement officiel (1er janvier 2027) : aucun mot ne passe
+    if ($date < GAME_LAUNCH_DATE) {
+        return '';
+    }
+
     // 1. Déjà présent et non vide ?
     $stmt = $conn->prepare('SELECT mot FROM mots_du_jour WHERE date_jour = ? AND creneau = ?');
     $stmt->bind_param('si', $date, $creneau);
@@ -653,6 +661,9 @@ function assigner_mot_creneau(mysqli $conn, string $date, int $creneau): string 
 function garantir_mots_planifies(mysqli $conn, int $nbJours = 7): void {
     for ($d = 0; $d < $nbJours; $d++) {
         $date = date('Y-m-d', strtotime("+{$d} day"));
+        if ($date < GAME_LAUNCH_DATE) {
+            continue;
+        }
         for ($c = 0; $c < CRENEAUX_PAR_JOUR; $c++) {
             assigner_mot_creneau($conn, $date, $c);
         }

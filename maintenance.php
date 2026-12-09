@@ -427,8 +427,8 @@ $waUrl = 'https://wa.me/?text=' . rawurlencode($waMsg);
                 </p>
 
                 <div class="highlight-box">
-                    <strong>⏳ Nous rouvrirons très bientôt le formulaire d’inscription et la plateforme !</strong><br>
-                    Tenez-vous bien prêts, attachez vos ceintures parce que quand ça va réapparaître, ça va chauffer grave ! 🚀
+                    <strong>⏳ Ouverture officielle : 1er janvier 2027 !</strong><br>
+                    Tenez-vous bien prêts, attachez vos ceintures parce que quand ça va démarrer le 1er janvier 2027, ça va chauffer grave ! 🚀
                 </div>
 
                 <p>

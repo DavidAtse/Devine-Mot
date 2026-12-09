@@ -124,6 +124,11 @@ if ($motPropose === '' || !mot_valide($motPropose)) {
 }
 
 // --- Mot du jour ---
+if (!jeu_est_lance()) {
+    echo json_encode(['ok' => false, 'message' => '⏳ Le jeu est bloqué à zéro jusqu\'au 1er janvier 2027 !']);
+    $conn->close();
+    exit;
+}
 $motDuJour = normaliser_saisie(_obtenir_mot_du_jour($conn, $aujourdhui, $creneau));
 
 if (!$motDuJour) {

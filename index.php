@@ -188,7 +188,7 @@ $conn->close();
             <!-- Bloc instruction + tableau température -->
             <div class="instruction">
                 <div class="instruction-flag-stripe" aria-hidden="true"></div>
-                <h3>Jour n°<?= $jourNum + 1 ?> · Mot <?= creneau_actuel() + 1 ?>/4 (<?= creneau_libelle(creneau_actuel()) ?>)</h3>
+                <h3><?= jeu_est_lance() ? ('Jour n°' . ($jourNum + 1) . ' · Mot ' . (creneau_actuel() + 1) . '/4 (' . creneau_libelle(creneau_actuel()) . ')') : 'Jour n°0 · Ouverture le 1er janvier 2027 🇨🇮' ?></h3>
 
                 <p>🥶 → 🌤️ → 🥵 → 🔥 → 🎉</p>
                 <h3>ÉCHELLE DE TEMPÉRATURE</h3>
