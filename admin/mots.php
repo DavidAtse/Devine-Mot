@@ -444,7 +444,7 @@ $joueurs = $conn->query("
     FROM users u
     LEFT JOIN scores s ON s.user_id = u.id
     GROUP BY u.id
-    ORDER BY u.id ASC
+    ORDER BY u.is_admin DESC, u.id ASC
 ")->fetch_all(MYSQLI_ASSOC);
 
 // Messages & Suggestions des joueurs
@@ -1122,9 +1122,9 @@ $conn->close();
                     </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($joueurs as $j): ?>
+                <?php foreach ($joueurs as $idx => $j): ?>
                     <tr class="<?= $j['is_admin'] ? 'row-admin' : '' ?>">
-                        <td><?= $j['id'] ?></td>
+                        <td title="ID BDD : #<?= (int)$j['id'] ?>"><?= $idx + 1 ?></td>
                         <td>
                             <?= htmlspecialchars($j['username']) ?>
                             <?php if ($j['is_admin']): ?>
