@@ -8,6 +8,23 @@
 ini_set('display_errors', '0');
 ini_set('display_startup_errors', '0');
 error_reporting(E_ALL);
+if (function_exists('header_remove')) {
+    @header_remove('X-Powered-By');
+}
+if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+    $isHttpsSec = (
+        (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
+        (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ||
+        ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443)
+    );
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    ini_set('session.cookie_httponly', '1');
+    ini_set('session.cookie_samesite', 'Lax');
+    if ($isHttpsSec) {
+        ini_set('session.cookie_secure', '1');
+    }
+}
 
 // 2. Blocage des uploads inattendus (protection contre les failles d'upload / OOM)
 if (!empty($_FILES)) {

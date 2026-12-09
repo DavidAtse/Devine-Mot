@@ -114,6 +114,28 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 // --- CSRF ---
 csrf_check_ajax();
 
+// --- Anti-triche / Anti brute-force (Rate-limiting serveur) ---
+$nowFloat   = microtime(true);
+$lastTry    = (float) ($_SESSION['jouer_last_try'] ?? 0.0);
+if ($lastTry > 0 && ($nowFloat - $lastTry) < 0.35) {
+    http_response_code(429);
+    echo json_encode(['ok' => false, 'message' => '⏳ Doucement ! Attends un instant avant de proposer un autre mot.']);
+    $conn->close();
+    exit;
+}
+$_SESSION['jouer_last_try'] = $nowFloat;
+
+$rlWindow = $_SESSION['jouer_rl_ts'] ?? [];
+$rlWindow = array_values(array_filter($rlWindow, static fn($t) => ($nowFloat - (float)$t) < 60.0));
+if (count($rlWindow) >= 35) {
+    http_response_code(429);
+    echo json_encode(['ok' => false, 'message' => '🛡️ Trop d\'essais trop vite ! Patiente quelques secondes.']);
+    $conn->close();
+    exit;
+}
+$rlWindow[] = $nowFloat;
+$_SESSION['jouer_rl_ts'] = $rlWindow;
+
 // --- Entrée ---
 $motPropose = normaliser_saisie($_POST['mot'] ?? '');
 
@@ -201,8 +223,14 @@ else                    $emoji = '🥶';
 // ============================================================
 // SCORE & RÉCOMPENSES PIÈCES EN BASE (uniquement si gagné, une fois par créneau)
 // ============================================================
-$userId          = (int) $_SESSION['user_id'];
-$tentatives      = max(1, (int) ($_POST['tentatives'] ?? 1));
+$userId = (int) $_SESSION['user_id'];
+
+// Compteur d'essais suivi côté serveur (empêche de truquer un score "1 essai" via DevTools)
+$slotKey = "essais_{$aujourdhui}_c{$creneau}";
+$_SESSION[$slotKey] = (int) ($_SESSION[$slotKey] ?? 0) + 1;
+$tentativesServeur  = $_SESSION[$slotKey];
+$tentativesClient   = max(1, (int) ($_POST['tentatives'] ?? 1));
+$tentatives         = max($tentativesServeur, $tentativesClient);
 $coinsGagnes     = 0;
 $bonusSerie      = 0;
 $bonusTop3       = 0;

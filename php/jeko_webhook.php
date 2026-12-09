@@ -6,6 +6,7 @@
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/payment_config.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -20,24 +21,36 @@ if (!$rawInput) {
     exit;
 }
 
-$payload = json_decode($rawInput, true);
-if (!is_array($payload)) {
-    http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Format JSON invalide.']);
-    exit;
-}
-
-// Vérification de signature Jeko (optionnelle si secret configuré dans l'environnement)
-$webhookSecret = getenv('JEKO_WEBHOOK_SECRET') ?: '';
+// Vérification obligatoire de signature HMAC-SHA256 Jèko (fail-closed en production)
+$payCfg          = charger_config_paiement();
+$webhookSecret   = (string) ($payCfg['webhook_secret'] ?? '');
 $signatureHeader = $_SERVER['HTTP_JEKO_SIGNATURE'] ?? $_SERVER['HTTP_X_JEKO_SIGNATURE'] ?? '';
 
-if ($webhookSecret !== '' && $signatureHeader !== '') {
+if ($webhookSecret === '') {
+    if (empty($payCfg['test_mode'])) {
+        http_response_code(503);
+        echo json_encode(['ok' => false, 'error' => 'Secret webhook non configuré.']);
+        exit;
+    }
+} else {
+    if ($signatureHeader === '') {
+        http_response_code(401);
+        echo json_encode(['ok' => false, 'error' => 'Signature manquante.']);
+        exit;
+    }
     $expectedSignature = hash_hmac('sha256', $rawInput, $webhookSecret);
     if (!hash_equals($expectedSignature, $signatureHeader)) {
         http_response_code(401);
         echo json_encode(['ok' => false, 'error' => 'Signature invalide.']);
         exit;
     }
+}
+
+$payload = json_decode($rawInput, true);
+if (!is_array($payload)) {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Format JSON invalide.']);
+    exit;
 }
 
 // Extraction du statut et du montant

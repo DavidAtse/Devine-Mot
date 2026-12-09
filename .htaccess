@@ -1,12 +1,32 @@
 # ============================================================
-# .htaccess — Configuration Apache pour iMots CI (Alwaysdata)
+# .htaccess — Configuration Apache & Sécurité iMots CI (Alwaysdata)
 # ============================================================
 
 Options -Indexes
 DirectoryIndex index.php
 
-# 1. Protection des fichiers sensibles
-<FilesMatch "\.(sql|pem|env|log|md|json|lock)$">
+# 0. Masquer la signature serveur / PHP
+<IfModule mod_headers.c>
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# 1. Protection des fichiers sensibles, sauvegardes, dépôts et secrets
+<FilesMatch "\.(sql|pem|env|log|md|json|lock|bak|old|orig|swp|ini|sh|yml|yaml)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order deny,allow
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Bloquer les fichiers secrets locaux ou internes PHP (inclusions uniquement)
+<FilesMatch "^(config|payment_config|csrf|security|lettres|env_.*)\.php$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
@@ -26,10 +46,19 @@ DirectoryIndex index.php
     </IfModule>
 </Files>
 
-# 2. Réécriture d'URL
+# 2. Réécriture d'URL, blocage dossiers privés & HTTPS forcé
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /
+
+    # Bloquer tout accès direct aux dossiers cachés (.git, .github, .htaccess...) et dossiers privés
+    RewriteRule (^|/)\.(?!well-known) - [F,L]
+    RewriteRule (^|/)(keys|promo-videos|vendor|node_modules)(/|$) - [F,L]
+
+    # Forcer HTTPS en production (Alwaysdata)
+    RewriteCond %{HTTP_HOST} alwaysdata\.net$ [NC]
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
     # Si le fichier ou dossier existe réellement, le servir directement
     RewriteCond %{REQUEST_FILENAME} -f [OR]
@@ -42,7 +71,7 @@ DirectoryIndex index.php
 </IfModule>
 
 # 3. Page 404 personnalisée
-ErrorDocument 404 /404.php
+ErrorDocument 404 /imots/404.php
 
 # 4. Encodage par défaut
 AddDefaultCharset UTF-8

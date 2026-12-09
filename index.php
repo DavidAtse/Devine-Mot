@@ -427,26 +427,33 @@ $conn->close();
             <div class="modal" id="rulesModal">
                 <div class="modal-content">
                     <span class="close" data-close="rulesModal">&times;</span>
-                    <h3>🇨🇮 Règles du jeu</h3>
+                    <h3>🇨🇮 Règles du jeu — iMots CI</h3>
                     <p>
-                        Devine le <strong>mot ivoirien</strong> en cours.<br>
-                        Plus ton mot est proche, plus la température monte 🔥
+                        Devine le <strong>mot ivoirien</strong> du créneau en cours !<br>
+                        À chaque essai, la <strong>jauge de température</strong> avance selon ta proximité avec le mot secret.
                     </p>
-                    <p>On compare chaque lettre à la <strong>même position</strong> que dans le mot à trouver.</p>
-                    <p><strong>Exemple :</strong></p>
+                    <p><strong>⏰ 4 mots par jour</strong> (un nouveau mot toutes les 6h, heure d'Abidjan) :</p>
+                    <p style="font-size:13px; margin-top:-6px;">
+                        🕛 00h–06h &nbsp;|&nbsp; 🌅 06h–12h &nbsp;|&nbsp; ☀️ 12h–18h &nbsp;|&nbsp; 🌙 18h–00h
+                    </p>
+                    <p><strong>🎯 Comment ça marche ?</strong></p>
                     <ul>
-                        <li>Mot à trouver : <strong>ABOBO</strong></li>
-                        <li>Mot proposé : <strong>ABIDJAN</strong></li>
-                        <li>Comparaison : A ✅, B ✅, I ❌, D ❌, J ❌</li>
-                        <li>Lettres correctes : 2 sur 5 = 40%</li>
+                        <li>Les lettres <span style="color:#22c55e;font-weight:bold">vertes</span> sont à la <strong>bonne position</strong>.</li>
+                        <li><strong>Accents facultatifs :</strong> écrire <code>ECOLE</code> ou <code>ÉCOLE</code> passe dans les deux cas !</li>
+                        <li><strong>Jauge de température :</strong> 🥶 0–24% · 🌤️ 25–49% · 🥵 50–74% · 🔥 75–99% · 🎉 100%</li>
                     </ul>
-                    <p>
-                        🔹 Les lettres <span style="color:#22c55e;font-weight:bold">vertes</span> sont à la bonne position.<br>
-                        🔹 Les mots les plus hauts sont les plus proches.<br>
-                        🔹 Il y a <strong>4 mots par jour</strong> : un nouveau mot toutes les 6 heures.<br>
-                        &nbsp;&nbsp;&nbsp;&nbsp;🕛 00h - 06h &nbsp;|&nbsp; 🌅 06h - 12h &nbsp;|&nbsp; ☀️ 12h - 18h &nbsp;|&nbsp; 🌙 18h - 00h<br>
-                        🔹 Chaque mot trouvé te rapporte une victoire : plus tu joues et plus vite tu trouves, plus tu montes au classement !
-                    </p>
+                    <p><strong>🪙 Pièces, Coffre & Indices :</strong></p>
+                    <ul>
+                        <li><strong>+30 🪙</strong> offerts à l'inscription · <strong>+15 🪙</strong> par mot trouvé · <strong>+10 🪙</strong> bonus <em>Top 3 rapide</em> du créneau.</li>
+                        <li><strong>Série quotidienne :</strong> jusqu'à <strong>+25 🪙/jour</strong> + un <strong>Coffre quotidien</strong> sur 7 jours.</li>
+                        <li><strong>Parrainage WhatsApp :</strong> <strong>+25 🪙</strong> pour toi et ton ami dès sa 1re victoire.</li>
+                        <li><strong>Indices :</strong> 1 lettre révélée (15 🪙) ou indice de définition (25 🪙).</li>
+                    </ul>
+                    <p><strong>🏆 Classements & Rangs ivoiriens :</strong></p>
+                    <ul>
+                        <li><strong>2 classements :</strong> <em>Cette semaine</em> (remis à zéro chaque lundi) + <em>Classement général</em> (toute la vie).</li>
+                        <li><strong>5 rangs :</strong> 🌱 Apprenti → 🚌 Gbaka (3) → 🔥 Boss du Quartier (10) → 🦁 Vieux Père (25) → 👑 Légende CI (50 victoires).</li>
+                    </ul>
                 </div>
             </div>
 

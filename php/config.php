@@ -2,13 +2,26 @@
 /**
  * config.php — Configuration globale et connexion DB.
  * Inclure avec require_once dans chaque fichier PHP.
- *
- * En production (Railway), les variables d'environnement MySQL sont
- * injectées automatiquement par le plugin Railway MySQL :
- *   MYSQLHOST, MYSQLPORT, MYSQLUSER, MYSQLPASSWORD, MYSQLDATABASE
- *
- * En local (XAMPP), les valeurs de fallback sont utilisées.
  */
+
+// Durcissement global PHP & Cookies de session (avant tout session_start)
+if (function_exists('header_remove')) {
+    @header_remove('X-Powered-By');
+}
+if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+    $isHttps = (
+        (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
+        (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ||
+        ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443)
+    );
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    ini_set('session.cookie_httponly', '1');
+    ini_set('session.cookie_samesite', 'Lax');
+    if ($isHttps) {
+        ini_set('session.cookie_secure', '1');
+    }
+}
 
 // 0. Environnement Alwaysdata (hôte alwaysdata.net ou dossier /home/davedev ou /home/imots)
 $isAlwaysdata = (
@@ -74,7 +87,7 @@ define('MAINTENANCE_MODE', 'site');
 
 /**
  * Intercepte la requête courante si le mode maintenance est actif.
- * Permet un bypass pour l'administrateur avec ?admin_bypass=imots2026 ou si connecté en admin.
+ * Seul un administrateur authentifié (is_admin = 1 en base) peut accéder au site.
  */
 function verifier_maintenance(string $scope = 'all'): void {
     if (!defined('MAINTENANCE_MODE') || !MAINTENANCE_MODE) {
@@ -93,12 +106,10 @@ function verifier_maintenance(string $scope = 'all'): void {
         session_start();
     }
 
-    // Bypass secret pour tester
-    if (isset($_GET['admin_bypass']) && $_GET['admin_bypass'] === 'imots2026') {
-        $_SESSION['admin_bypass'] = true;
-    }
+    // Nettoyer tout ancien flag de bypass de session hérité
+    unset($_SESSION['admin_bypass']);
 
-    // Si utilisateur connecté mais is_admin pas encore en session, on le vérifie
+    // Vérifier is_admin en base pour l'utilisateur connecté
     if (!empty($_SESSION['user_id']) && !isset($_SESSION['is_admin'])) {
         try {
             $connAdm = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME, DB_PORT);
@@ -115,8 +126,8 @@ function verifier_maintenance(string $scope = 'all'): void {
         }
     }
 
-    // Si administrateur ou bypass actif, on laisse passer
-    if (!empty($_SESSION['admin_bypass']) || !empty($_SESSION['is_admin'])) {
+    // Seul un administrateur authentifié laisse passer
+    if (!empty($_SESSION['is_admin'])) {
         return;
     }
 

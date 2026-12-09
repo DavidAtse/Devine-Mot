@@ -35,9 +35,16 @@ error_log('[iMots][Jeko webhook] Reçu event=' . ($_SERVER['HTTP_JEKO_EVENT'] ??
 
 $payCfg = charger_config_paiement();
 
-// Vérification obligatoire de la signature HMAC-SHA256 Jèko si secret configuré
+// Vérification obligatoire de la signature HMAC-SHA256 Jèko (fail-closed en production)
 $signature = $_SERVER['HTTP_JEKO_SIGNATURE'] ?? $_SERVER['HTTP_X_JEKO_SIGNATURE'] ?? '';
-if ($payCfg['webhook_secret'] !== '') {
+if ($payCfg['webhook_secret'] === '') {
+    if (empty($payCfg['test_mode'])) {
+        error_log('[iMots][Jeko webhook] JEKO_WEBHOOK_SECRET non configuré en production.');
+        http_response_code(503);
+        echo json_encode(['ok' => false, 'erreur' => 'Webhook non configuré.']);
+        exit;
+    }
+} else {
     if ($signature === '') {
         error_log('[iMots][Jeko webhook] En-tête Jeko-Signature manquant.');
         http_response_code(401);
