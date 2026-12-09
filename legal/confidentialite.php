@@ -10,6 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, follow">
     <title>Politique de Confidentialité — iMots CI</title>
+    <link rel="stylesheet" href="legal.css?v=20261209">
     <style>
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 

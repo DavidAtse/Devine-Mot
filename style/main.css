@@ -6,21 +6,22 @@
     box-sizing: border-box;
 }
 
-/* ===== VARIABLES ===== */
+/* ===== VARIABLES CI ===== */
 :root {
     --orange:   #F77F00;
-    --orange2:  #D46A00;
-    --vert:     #1B7A3E;
-    --vert2:    #145C2E;
-    --vert3:    #0D3D1E;
-    --or:       #F5C518;
-    --fond:     #0A1A0F;
-    --fond2:    #0F2416;
-    --fond3:    #152E1C;
-    --texte:    #F2F7EE;
-    --gris:     rgba(242,247,238,0.45);
-    --radius:   18px;
-    --shadow:   0 8px 40px rgba(0,0,0,0.6);
+    --orange2:  #D96500;
+    --vert:     #009E60;
+    --vert2:    #007346;
+    --vert3:    #004D2E;
+    --or:       #FFD700;
+    --blanc:    #FDF8F0;
+    --fond:     #0F0C07;
+    --fond2:    #1A1008;
+    --fond3:    #24170D;
+    --texte:    #FDF8F0;
+    --gris:     rgba(253,248,240,0.62);
+    --radius:   20px;
+    --shadow:   0 12px 44px rgba(0,0,0,0.65);
 }
 
 /* ===== BODY ===== */
@@ -29,20 +30,27 @@ html { scroll-behavior: smooth; }
 body {
     font-family: 'Nunito', sans-serif;
     background-color: var(--fond);
+    background-image:
+        radial-gradient(circle at 10% 10%, rgba(247,127,0,0.14) 0%, transparent 45%),
+        radial-gradient(circle at 90% 90%, rgba(0,158,96,0.14) 0%, transparent 45%);
     color: var(--texte);
     min-height: 100vh;
+    min-height: 100dvh;
     position: relative;
     overflow-x: hidden;
 }
 
-/* Fond texture kente subtil */
+/* Fond motifs géométriques wax / kente discrets */
 body::before {
     content: "";
     position: fixed; inset: 0;
     background-image:
-        repeating-linear-gradient(0deg,   transparent, transparent 48px, rgba(247,127,0,0.04) 48px, rgba(247,127,0,0.04) 50px),
-        repeating-linear-gradient(90deg,  transparent, transparent 48px, rgba(27,122,62,0.06)  48px, rgba(27,122,62,0.06)  50px),
-        repeating-linear-gradient(45deg,  transparent, transparent 24px, rgba(255,215,0,0.02) 24px, rgba(255,215,0,0.02) 25px);
+        linear-gradient(135deg, rgba(247,127,0,0.04) 25%, transparent 25%),
+        linear-gradient(225deg, rgba(247,127,0,0.04) 25%, transparent 25%),
+        linear-gradient(45deg,  rgba(0,158,96,0.04) 25%, transparent 25%),
+        linear-gradient(315deg, rgba(255,215,0,0.028) 25%, transparent 25%);
+    background-position: 28px 0, 28px 0, 0 0, 0 0;
+    background-size: 56px 56px;
     pointer-events: none; z-index: 0;
 }
 
@@ -53,7 +61,7 @@ body::after {
     top: 0; left: -120px;
     width: 420px; height: 420px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(27,122,62,0.18) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(247,127,0,0.14) 0%, transparent 70%);
     pointer-events: none; z-index: 0;
 }
 
@@ -2235,4 +2243,368 @@ body {
 
 .btn-wa-modal-invite:hover {
     background: #20ba59;
+}
+
+
+/* ===================================================
+   THÈME FESTIF CI — ANIMATIONS GPU & RESPONSIVE COMPLET
+   =================================================== */
+
+/* Fond vivant : lettres & formes wax flottantes (10 éléments) */
+.bg-float-layer {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bg-float-item {
+    position: absolute;
+    bottom: -70px;
+    font-family: 'Paytone One', sans-serif;
+    font-size: 26px;
+    color: var(--orange);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: gameFloatUp 18s linear infinite;
+}
+
+.bg-float-item.wax-diamond {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--or);
+    background: rgba(255, 215, 0, 0.08);
+    transform: rotate(45deg);
+}
+
+.bg-float-item.wax-tri {
+    width: 0;
+    height: 0;
+    border-left: 9px solid transparent;
+    border-right: 9px solid transparent;
+    border-bottom: 16px solid rgba(0, 158, 96, 0.25);
+}
+
+.bg-float-item:nth-child(1)  { left: 5%;  animation-duration: 16s; animation-delay: 0s;   color: var(--orange); }
+.bg-float-item:nth-child(2)  { left: 15%; animation-duration: 20s; animation-delay: -5s;  color: var(--vert); font-size: 22px; }
+.bg-float-item:nth-child(3)  { left: 26%; animation-duration: 18s; animation-delay: -9s; }
+.bg-float-item:nth-child(4)  { left: 37%; animation-duration: 22s; animation-delay: -3s;  color: var(--or); }
+.bg-float-item:nth-child(5)  { left: 48%; animation-duration: 17s; animation-delay: -12s; color: var(--blanc); font-size: 20px; }
+.bg-float-item:nth-child(6)  { left: 61%; animation-duration: 19s; animation-delay: -7s; }
+.bg-float-item:nth-child(7)  { left: 73%; animation-duration: 21s; animation-delay: -14s; color: var(--orange); font-size: 29px; }
+.bg-float-item:nth-child(8)  { left: 84%; animation-duration: 16s; animation-delay: -4s;  color: var(--vert); }
+.bg-float-item:nth-child(9)  { left: 93%; animation-duration: 23s; animation-delay: -10s; }
+.bg-float-item:nth-child(10) { left: 10%; animation-duration: 24s; animation-delay: -16s; color: var(--or); font-size: 21px; }
+
+@keyframes gameFloatUp {
+    0%   { transform: translateY(0) rotate(0deg) scale(0.85); opacity: 0; }
+    12%  { opacity: 0.14; }
+    85%  { opacity: 0.12; }
+    100% { transform: translateY(-115vh) rotate(26deg) scale(1.08); opacity: 0; }
+}
+
+/* Bande tricolore défilante sur les cartes principales */
+.game,
+.instruction {
+    position: relative;
+    overflow: hidden;
+}
+
+.game-flag-stripe,
+.instruction-flag-stripe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+    overflow: hidden;
+    z-index: 3;
+}
+
+.game-flag-stripe::before,
+.instruction-flag-stripe::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 200%;
+    background: linear-gradient(
+        90deg,
+        var(--orange) 0%,    var(--orange) 16.66%,
+        var(--blanc)  16.66%, var(--blanc)  33.33%,
+        var(--vert)   33.33%, var(--vert)   50%,
+        var(--orange) 50%,    var(--orange) 66.66%,
+        var(--blanc)  66.66%, var(--blanc)  83.33%,
+        var(--vert)   83.33%, var(--vert)   100%
+    );
+    will-change: transform;
+    animation: ciFlagScroll 7s linear infinite;
+}
+
+@keyframes ciFlagScroll {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+}
+
+/* Logo officiel sublimé + Logo SVG inline animé */
+.game-logo-showcase {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+header img.logo-img {
+    width: min(210px, 68%);
+    height: auto;
+    border-radius: 18px;
+    background: var(--blanc);
+    padding: 5px 10px;
+    border: 2px solid rgba(255, 215, 0, 0.55);
+    box-shadow:
+        0 8px 24px rgba(0, 0, 0, 0.55),
+        0 0 22px rgba(247, 127, 0, 0.3);
+    margin-bottom: 2px;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+header img.logo-img:hover {
+    transform: translateY(-3px) scale(1.03);
+}
+
+.imots-svg-logo {
+    display: block;
+    width: 100%;
+    max-width: 255px;
+    height: auto;
+    overflow: visible;
+    filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.5));
+}
+
+.imots-svg-logo .tile-group {
+    cursor: pointer;
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    opacity: 0;
+    animation:
+        gameTileDrop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
+        gameTileBob  3.2s ease-in-out infinite;
+}
+
+.imots-svg-logo .tile-1 { animation-delay: 0.05s, 0.85s; }
+.imots-svg-logo .tile-2 { animation-delay: 0.14s, 1.05s; }
+.imots-svg-logo .tile-3 { animation-delay: 0.23s, 1.25s; }
+.imots-svg-logo .tile-4 { animation-delay: 0.32s, 1.45s; }
+.imots-svg-logo .tile-5 { animation-delay: 0.41s, 1.65s; }
+
+.imots-svg-logo .tile-group:hover {
+    animation: gameTileHop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    opacity: 1;
+}
+
+@keyframes gameTileDrop {
+    0%   { opacity: 0; transform: translateY(-26px) scale(0.8); }
+    65%  { opacity: 1; transform: translateY(4px) scale(1.06); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes gameTileBob {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-4px); }
+}
+
+@keyframes gameTileHop {
+    0%   { transform: translateY(0) scale(1); }
+    45%  { transform: translateY(-10px) scale(1.12) rotate(-4deg); }
+    100% { transform: translateY(0) scale(1); }
+}
+
+.emoji-bounce {
+    display: inline-block;
+    animation: gameEmojiBounce 2.2s ease-in-out infinite;
+}
+
+@keyframes gameEmojiBounce {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    40%      { transform: translateY(-5px) rotate(-6deg); }
+    65%      { transform: translateY(-2px) rotate(5deg); }
+}
+
+/* Boutons : brillance + rebond au clic */
+#guessBtn,
+.btn-principal {
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+
+#guessBtn::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.32) 50%, transparent 80%);
+    transform: translateX(-160%);
+    animation: gameBtnShine 4.2s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes gameBtnShine {
+    0%, 72% { transform: translateX(-160%); }
+    100%    { transform: translateX(260%); }
+}
+
+#guessBtn:active,
+.btn-principal:active,
+.btn-hint:active {
+    transform: scale(0.95);
+}
+
+/* Lignes du tableau qui glissent + emojis de température qui pop */
+.results tbody tr.row-animate {
+    animation: rowSlideIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes rowSlideIn {
+    from { opacity: 0; transform: translateX(-22px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+.results tbody tr.row-animate .col-emoji,
+.temp-emoji-main,
+.temp-cursor-emoji {
+    display: inline-block;
+    animation: emojiPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes emojiPop {
+    0%   { transform: scale(0.5); opacity: 0; }
+    65%  { transform: scale(1.25); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+/* Confettis colorés fluides */
+@keyframes tomber {
+    0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+    85%  { opacity: 1; }
+    100% { transform: translateY(112vh) rotate(540deg); opacity: 0; }
+}
+
+/* Jauge de température harmonisée avec le fond sombre chaud */
+.temp-gauge-wrap {
+    background: rgba(36, 23, 13, 0.92);
+    border-color: rgba(247, 127, 0, 0.3);
+}
+
+.temp-gauge-cursor {
+    background: var(--fond2);
+}
+
+/* ===================================================
+   RESPONSIVE MULTI-ÉCRANS (GRAND ÉCRAN, PC, TABLETTE, TÉLÉPHONE)
+   =================================================== */
+
+/* Grand écran (>= 1440px) */
+@media (min-width: 1440px) {
+    main {
+        max-width: 1480px;
+        grid-template-columns: 440px 1fr;
+        gap: 24px;
+        padding: 24px;
+    }
+}
+
+/* PC standard (1024px – 1439px) */
+@media (min-width: 1024px) and (max-width: 1439px) {
+    main {
+        grid-template-columns: 380px 1fr;
+        gap: 18px;
+        padding: 16px;
+    }
+}
+
+/* Tablette (640px – 1023px) */
+@media (max-width: 1023px) {
+    main {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto auto;
+        grid-template-areas:
+            "game"
+            "def"
+            "infos";
+        max-width: 720px;
+        padding: 14px;
+        gap: 16px;
+    }
+    .info-logo {
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+    }
+}
+
+/* Téléphone (<= 639px) */
+@media (max-width: 639px) {
+    main {
+        padding: 10px 8px;
+        gap: 12px;
+    }
+    header {
+        padding: 22px 12px 16px;
+    }
+    .guess-box {
+        padding: 14px 12px 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+    .guess-box input {
+        width: 100%;
+        font-size: 16px;
+        padding: 13px 14px;
+    }
+    #guessBtn {
+        width: 100%;
+        padding: 14px;
+        font-size: 16px;
+    }
+    .results-wrapper {
+        padding: 12px 10px;
+        overflow-x: auto;
+    }
+    .imots-svg-logo {
+        max-width: 225px;
+    }
+    .player-status-bar {
+        gap: 6px;
+    }
+    .info-logo {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+    .info-logo .nav-links {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+    }
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+    .bg-float-layer {
+        display: none !important;
+    }
+    .imots-svg-logo .tile-group {
+        opacity: 1 !important;
+    }
 }

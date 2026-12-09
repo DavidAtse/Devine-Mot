@@ -461,3 +461,27 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 
 .btn-wa-invite:hover { background: #20ba59; }
+
+
+/* ===== RESPONSIVE MULTI-ÉCRANS DASHBOARD (GRAND ÉCRAN, PC, TABLETTE, TÉLÉPHONE) ===== */
+@media (min-width: 1440px) {
+    .container, .podium-card, .tabs-bar, .ranks-legend { max-width: 680px; }
+    .card { max-width: 520px; }
+}
+
+@media (max-width: 639px) {
+    .dash-nav { padding: 12px 12px; gap: 8px; }
+    .dash-nav a { font-size: 12px; padding: 6px 12px; }
+    h1 { font-size: 23px; margin-top: 20px; }
+    .container, .podium-card, .tabs-bar, .ranks-legend, .card { width: 94%; }
+    .tabs-bar { grid-template-columns: 1fr; }
+    .leaderboard-table th, .leaderboard-table td { padding: 10px 6px; font-size: 12.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

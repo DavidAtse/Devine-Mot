@@ -1,0 +1,146 @@
+/* ===== HARMONISATION THÈME CI & RESPONSIVE COMPLET — ADMIN ===== */
+body {
+    background-color: #0F0C07 !important;
+    background-image:
+        radial-gradient(circle at 8% 8%, rgba(247, 127, 0, 0.1) 0%, transparent 40%),
+        radial-gradient(circle at 92% 92%, rgba(0, 158, 96, 0.1) 0%, transparent 40%);
+    overflow-x: hidden;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+        linear-gradient(135deg, rgba(247, 127, 0, 0.03) 25%, transparent 25%),
+        linear-gradient(225deg, rgba(247, 127, 0, 0.03) 25%, transparent 25%),
+        linear-gradient(45deg,  rgba(0, 158, 96, 0.03) 25%, transparent 25%),
+        linear-gradient(315deg, rgba(255, 215, 0, 0.02) 25%, transparent 25%);
+    background-position: 28px 0, 28px 0, 0 0, 0 0;
+    background-size: 56px 56px;
+    pointer-events: none;
+    z-index: 0;
+}
+
+nav, .page {
+    position: relative;
+    z-index: 1;
+}
+
+/* Bande tricolore animée en haut de la barre admin */
+nav {
+    position: relative;
+    overflow: hidden;
+    padding-top: 18px !important;
+    border-bottom: 1.5px solid rgba(247, 127, 0, 0.35) !important;
+}
+
+nav::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 200%;
+    height: 6px;
+    background: linear-gradient(
+        90deg,
+        #F77F00 0%,    #F77F00 16.66%,
+        #FDF8F0 16.66%, #FDF8F0 33.33%,
+        #009E60 33.33%, #009E60 50%,
+        #F77F00 50%,    #F77F00 66.66%,
+        #FDF8F0 66.66%, #FDF8F0 83.33%,
+        #009E60 83.33%, #009E60 100%
+    );
+    will-change: transform;
+    animation: adminFlagScroll 8s linear infinite;
+}
+
+@keyframes adminFlagScroll {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+}
+
+input:focus, select:focus, textarea:focus {
+    border-color: #F77F00 !important;
+    box-shadow: 0 0 0 3px rgba(247, 127, 0, 0.2) !important;
+    outline: none;
+}
+
+button, .btn {
+    transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+button:active, .btn:active {
+    transform: scale(0.96);
+}
+
+/* Tableaux toujours scrollables horizontalement sur petits écrans */
+.table-wrap,
+.card table,
+.section table {
+    max-width: 100%;
+}
+
+/* Grand écran (>= 1440px) */
+@media (min-width: 1440px) {
+    .page {
+        max-width: 1420px !important;
+        padding: 28px 32px !important;
+    }
+}
+
+/* Tablette (640px – 1023px) */
+@media (max-width: 1023px) {
+    .page {
+        padding: 18px 14px !important;
+    }
+    .grid-2, .stats-grid, .cards-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 12px !important;
+    }
+    table {
+        display: block;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        white-space: nowrap;
+    }
+}
+
+/* Téléphone (<= 639px) */
+@media (max-width: 639px) {
+    nav {
+        padding: 16px 12px 12px !important;
+        gap: 8px !important;
+    }
+    nav .brand {
+        font-size: 16px !important;
+        flex-basis: 100%;
+    }
+    nav a {
+        font-size: 12px !important;
+        padding: 6px 10px !important;
+    }
+    .page {
+        padding: 14px 10px !important;
+    }
+    .grid-2, .stats-grid, .cards-grid, .form-row, .inline-form {
+        grid-template-columns: 1fr !important;
+        flex-direction: column !important;
+    }
+    input, select, textarea {
+        font-size: 16px !important;
+        width: 100% !important;
+    }
+    .card, .panel, .section {
+        padding: 16px 12px !important;
+        border-radius: 14px !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

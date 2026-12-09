@@ -21,9 +21,10 @@ header('Pragma: no-cache');
     <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/icon-180.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Déconnexion – Mot du Jour CI</title>
-    <link rel="stylesheet" href="style.css?v=3">
+    <title>Déconnexion – iMots CI 🇨🇮</title>
+    <link rel="stylesheet" href="style.css?v=4">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <meta name="theme-color" content="#0F0C07">
     <script>
         // Ne PAS supprimer les données de jeu (hist, conf, len) :
         // elles sont nécessaires pour restaurer les tuiles et l'historique
@@ -36,6 +37,18 @@ header('Pragma: no-cache');
     </script>
 </head>
 <body>
+    <div class="bg-float-layer" aria-hidden="true">
+        <span class="bg-float-item">M</span>
+        <span class="bg-float-item">O</span>
+        <span class="bg-float-item wax-diamond"></span>
+        <span class="bg-float-item">T</span>
+        <span class="bg-float-item">I</span>
+        <span class="bg-float-item wax-tri"></span>
+        <span class="bg-float-item">A</span>
+        <span class="bg-float-item">W</span>
+        <span class="bg-float-item wax-diamond"></span>
+        <span class="bg-float-item">Z</span>
+    </div>
     <div class="deco deco-1"></div>
     <div class="deco deco-2"></div>
     <div class="deco deco-3"></div>
@@ -46,20 +59,32 @@ header('Pragma: no-cache');
         <span class="logout-icon">👋</span>
 
         <div class="card-header">
-            <h1>À la <span>prochaine</span> !</h1>
+            <div class="logo-showcase">
+                <img class="logo-img" src="../assets/logo.png" alt="iMots CI" width="180" height="103">
+            </div>
+            <h1>À la <span>prochaine</span> ! <span class="emoji-bounce">🇨🇮</span></h1>
         </div>
 
         <p class="logout-text">
             Tu t'es déconnecté avec succès.<br>
-            Reviens demain pour le nouveau mot du jour !<br>
+            Reviens vite pour le prochain mot du jour !<br>
             <strong style="color: var(--orange);">Redirection dans 3 secondes…</strong>
         </p>
 
-        <a href="login.php" class="btn-principal" style="display:block;text-align:center;text-decoration:none;padding:15px;border-radius:14px;font-family:'Paytone One',sans-serif;font-size:17px;letter-spacing:1.5px;background:linear-gradient(135deg,#F77F00,#e06000);color:#fff;box-shadow:0 6px 24px rgba(247,127,0,0.4);">
+        <a href="login.php" class="btn-principal" style="display:block;text-align:center;text-decoration:none;">
             🔐 SE RECONNECTER
         </a>
 
         <a href="register.php" class="btn-secondaire">Créer un nouveau compte</a>
     </div>
+
+    <footer style="text-align:center;padding:24px 16px 32px;margin-top:16px;">
+        <nav aria-label="Liens légaux" style="display:flex;justify-content:center;gap:20px;flex-wrap:wrap;">
+            <a href="../legal/confidentialite.php" style="color:rgba(232,224,212,0.45);font-size:0.8rem;text-decoration:none;">🔒 Confidentialité</a>
+            <a href="../legal/conditions.php"      style="color:rgba(232,224,212,0.45);font-size:0.8rem;text-decoration:none;">📜 CGU</a>
+            <a href="../legal/cookies.php"         style="color:rgba(232,224,212,0.45);font-size:0.8rem;text-decoration:none;">🍪 Cookies</a>
+        </nav>
+        <p style="color:rgba(232,224,212,0.25);font-size:0.75rem;margin-top:10px;">© <?= date('Y') ?> iMots CI 🇨🇮</p>
+    </footer>
 </body>
 </html>

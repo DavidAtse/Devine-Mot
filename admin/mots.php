@@ -856,6 +856,7 @@ $conn->close();
         .badge-today    { background: var(--orange); color: #fff; }
         .badge-passe    { background: rgba(253,248,240,0.05); color: #888; }
     </style>
+    <link rel="stylesheet" href="admin.css?v=20261209">
 </head>
 <body>
 

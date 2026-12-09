@@ -96,12 +96,24 @@ $conn->close();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>iMots CI – Connexion</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
-    <meta name="theme-color" content="#0A1A0F">
+    <meta name="theme-color" content="#0F0C07">
 </head>
 <body>
+    <div class="bg-float-layer" aria-hidden="true">
+        <span class="bg-float-item">M</span>
+        <span class="bg-float-item">O</span>
+        <span class="bg-float-item wax-diamond"></span>
+        <span class="bg-float-item">T</span>
+        <span class="bg-float-item">I</span>
+        <span class="bg-float-item wax-tri"></span>
+        <span class="bg-float-item">A</span>
+        <span class="bg-float-item">W</span>
+        <span class="bg-float-item wax-diamond"></span>
+        <span class="bg-float-item">Z</span>
+    </div>
     <div class="deco deco-1"></div>
     <div class="deco deco-2"></div>
     <div class="deco deco-3"></div>
@@ -110,8 +122,33 @@ $conn->close();
         <div class="flag-stripe"></div>
 
         <div class="card-header">
-            <img class="logo-img" src="../assets/logo.png" alt="iMots CI - Les mots d'ici, un défi chaque jour" width="240" height="137">
-            <p>Connecte-toi pour jouer</p>
+            <div class="logo-showcase">
+                <img class="logo-img" src="../assets/logo.png" alt="iMots CI - Les mots d'ici, un défi chaque jour" width="240" height="137">
+                <svg class="imots-svg-logo" viewBox="0 0 280 68" role="img" aria-label="iMots CI">
+                    <g class="tile-group tile-1">
+                        <rect x="6" y="8" width="46" height="50" rx="12" fill="#F77F00" stroke="#FFD700" stroke-width="2"/>
+                        <text x="29" y="42" text-anchor="middle" font-family="'Paytone One', sans-serif" font-size="30" fill="#FDF8F0">i</text>
+                    </g>
+                    <g class="tile-group tile-2">
+                        <rect x="60" y="8" width="48" height="50" rx="12" fill="#FDF8F0" stroke="#F77F00" stroke-width="2"/>
+                        <text x="84" y="42" text-anchor="middle" font-family="'Paytone One', sans-serif" font-size="28" fill="#1A1008">M</text>
+                    </g>
+                    <g class="tile-group tile-3">
+                        <rect x="116" y="8" width="46" height="50" rx="12" fill="#009E60" stroke="#FFD700" stroke-width="2"/>
+                        <text x="139" y="42" text-anchor="middle" font-family="'Paytone One', sans-serif" font-size="30" fill="#FDF8F0">o</text>
+                    </g>
+                    <g class="tile-group tile-4">
+                        <rect x="170" y="8" width="46" height="50" rx="12" fill="#F77F00" stroke="#FDF8F0" stroke-width="2"/>
+                        <text x="193" y="42" text-anchor="middle" font-family="'Paytone One', sans-serif" font-size="30" fill="#FDF8F0">t</text>
+                    </g>
+                    <g class="tile-group tile-5">
+                        <rect x="224" y="8" width="46" height="50" rx="12" fill="#009E60" stroke="#FFD700" stroke-width="2"/>
+                        <text x="247" y="42" text-anchor="middle" font-family="'Paytone One', sans-serif" font-size="30" fill="#FDF8F0">s</text>
+                    </g>
+                </svg>
+                <p class="logo-slogan">Les mots d'ici, un défi chaque jour <span class="emoji-bounce">🇨🇮</span></p>
+            </div>
+            <p>Connecte-toi pour jouer <span class="emoji-bounce">🥁</span></p>
         </div>
 
         <?php if (isset($_GET['admin'])): ?>

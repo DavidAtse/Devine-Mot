@@ -119,11 +119,23 @@ $conn->close();
     <meta name="application-name"              content="iMots CI">
 
     <!-- ===== Styles ===== -->
-    <link rel="stylesheet" href="style/main.css?v=20261207">
+    <link rel="stylesheet" href="style/main.css?v=20261209">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <body>
+    <div class="bg-float-layer" aria-hidden="true">
+        <span class="bg-float-item">M</span>
+        <span class="bg-float-item">O</span>
+        <span class="bg-float-item wax-diamond"></span>
+        <span class="bg-float-item">T</span>
+        <span class="bg-float-item">I</span>
+        <span class="bg-float-item wax-tri"></span>
+        <span class="bg-float-item">A</span>
+        <span class="bg-float-item">W</span>
+        <span class="bg-float-item wax-diamond"></span>
+        <span class="bg-float-item">Z</span>
+    </div>
     <!-- ===== BULLE DE NOTIFICATION EN HAUT DE L'APPLICATION ===== -->
     <div id="topNotifBubble" class="top-notif-bubble" style="display:none;" role="alert" aria-live="polite">
         <div class="bubble-content">
@@ -175,6 +187,7 @@ $conn->close();
 
             <!-- Bloc instruction + tableau température -->
             <div class="instruction">
+                <div class="instruction-flag-stripe" aria-hidden="true"></div>
                 <h3>Jour n°<?= $jourNum + 1 ?> · Mot <?= creneau_actuel() + 1 ?>/4 (<?= creneau_libelle(creneau_actuel()) ?>)</h3>
 
                 <p>🥶 → 🌤️ → 🥵 → 🔥 → 🎉</p>
@@ -232,9 +245,34 @@ $conn->close();
 
         <!-- ===== ZONE JEU ===== -->
         <div class="game">
+            <div class="game-flag-stripe" aria-hidden="true"></div>
             <header>
-                <img class="logo-img" src="assets/logo.png" alt="iMots CI - Les mots d'ici, un défi chaque jour" width="260" height="149">
-                <p>Trouvez le mot secret du jour !</p>
+                <div class="game-logo-showcase">
+                    <img class="logo-img" src="assets/logo.png" alt="iMots CI - Les mots d'ici, un défi chaque jour" width="260" height="149">
+                    <svg class="imots-svg-logo" viewBox="0 0 280 68" role="img" aria-label="iMots CI">
+                        <g class="tile-group tile-1">
+                            <rect x="6" y="8" width="46" height="50" rx="12" fill="#F77F00" stroke="#FFD700" stroke-width="2"/>
+                            <text x="29" y="42" text-anchor="middle" font-family="'Paytone One', sans-serif" font-size="30" fill="#FDF8F0">i</text>
+                        </g>
+                        <g class="tile-group tile-2">
+                            <rect x="60" y="8" width="48" height="50" rx="12" fill="#FDF8F0" stroke="#F77F00" stroke-width="2"/>
+                            <text x="84" y="42" text-anchor="middle" font-family="'Paytone One', sans-serif" font-size="28" fill="#1A1008">M</text>
+                        </g>
+                        <g class="tile-group tile-3">
+                            <rect x="116" y="8" width="46" height="50" rx="12" fill="#009E60" stroke="#FFD700" stroke-width="2"/>
+                            <text x="139" y="42" text-anchor="middle" font-family="'Paytone One', sans-serif" font-size="30" fill="#FDF8F0">o</text>
+                        </g>
+                        <g class="tile-group tile-4">
+                            <rect x="170" y="8" width="46" height="50" rx="12" fill="#F77F00" stroke="#FDF8F0" stroke-width="2"/>
+                            <text x="193" y="42" text-anchor="middle" font-family="'Paytone One', sans-serif" font-size="30" fill="#FDF8F0">t</text>
+                        </g>
+                        <g class="tile-group tile-5">
+                            <rect x="224" y="8" width="46" height="50" rx="12" fill="#009E60" stroke="#FFD700" stroke-width="2"/>
+                            <text x="247" y="42" text-anchor="middle" font-family="'Paytone One', sans-serif" font-size="30" fill="#FDF8F0">s</text>
+                        </g>
+                    </svg>
+                </div>
+                <p>Les mots d'ici, un défi chaque jour <span class="emoji-bounce">🇨🇮</span> <span class="emoji-bounce">🥁</span></p>
                 <p id="countdown"></p>
                 <div class="player-status-bar">
                     <span class="bienvenue">👋 <?= $username ?></span>
