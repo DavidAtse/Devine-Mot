@@ -1,20 +1,21 @@
 
 // ===================================================
-// ALERTE MISE À JOUR : ACCENTS AUTORISÉS (1 SEULE FOIS)
+// POPUP DE BIENVENUE & RÈGLES (1 SEULE FOIS À LA 1RE ENTRÉE)
 // ===================================================
 function verifierAlerteAccents() {
-    const KEY_ACCENTS_SEEN = "imots_accents_v1_notified";
-    if (localStorage.getItem(KEY_ACCENTS_SEEN)) return;
+    const uid = (typeof window.USER_ID !== "undefined" && window.USER_ID) ? String(window.USER_ID) : "guest";
+    const KEY_WELCOME_SEEN = "imots_welcome_2027_seen_" + uid;
+    if (localStorage.getItem(KEY_WELCOME_SEEN)) return;
     const modal = document.getElementById("accentUpdateModal");
     if (!modal) return;
     setTimeout(() => {
         modal.style.display = "flex";
-    }, 600);
+    }, 500);
     const btn = document.getElementById("btnComprisAccents");
     const closeBtn = modal.querySelector('[data-close="accentUpdateModal"]') || modal.querySelector(".close");
     const fermer = () => {
         modal.style.display = "none";
-        localStorage.setItem(KEY_ACCENTS_SEEN, "1");
+        localStorage.setItem(KEY_WELCOME_SEEN, "1");
     };
     if (btn) btn.onclick = fermer;
     if (closeBtn) closeBtn.onclick = fermer;
@@ -1187,7 +1188,8 @@ window.addEventListener('click', (e) => {
     if (e.target && e.target.classList && e.target.classList.contains('modal')) {
         e.target.style.display = 'none';
         if (e.target.id === 'accentUpdateModal') {
-            localStorage.setItem("imots_accents_v1_notified", "1");
+            const uid = (typeof window.USER_ID !== "undefined" && window.USER_ID) ? String(window.USER_ID) : "guest";
+            localStorage.setItem("imots_welcome_2027_seen_" + uid, "1");
         }
     }
 });

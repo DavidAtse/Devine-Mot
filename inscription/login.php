@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $estAdmin = (bool) ($user['is_admin'] ?? false);
 
                 // Si le site est suspendu/en maintenance, SEUL l'administrateur peut se connecter
-                if (defined('MAINTENANCE_MODE') && MAINTENANCE_MODE === 'site' && !$estAdmin) {
+                if (maintenance_est_active('site') && !$estAdmin) {
                     $erreur = '⛔ Accès refusé : Seul l\'administrateur peut se connecter pendant la maintenance du site.';
                 } else {
                     $_SESSION['user_id']  = $user['id'];
@@ -208,7 +208,7 @@ $conn->close();
         <div class="separator">OU</div>
 
         <div class="card-footer">
-            <?php if (defined('MAINTENANCE_MODE') && MAINTENANCE_MODE): ?>
+            <?php if (maintenance_est_active('inscriptions')): ?>
                 <span style="color:rgba(253,248,240,0.6); font-size:0.9rem;">
                     Inscriptions momentanément suspendues 🚧 <br>
                     <a href="register.php" style="color:var(--orange); font-weight:700;">Voir l'annonce</a>

@@ -86,19 +86,37 @@ if ($isAlwaysdata) {
 define('MAINTENANCE_MODE', 'site');
 
 /**
+ * Indique si le mode maintenance est actuellement actif pour un périmètre donné.
+ * Ouverture 100 % AUTOMATIQUE dès le 1er janvier 2027 à 00h00 (heure d'Abidjan) :
+ * dès que jeu_est_lance() passe à true, la maintenance se désactive toute seule !
+ */
+function maintenance_est_active(string $scope = 'all'): bool {
+    if (!defined('MAINTENANCE_MODE') || !MAINTENANCE_MODE) {
+        return false;
+    }
+
+    // Ouverture automatique à 00h00 le 1er janvier 2027 (heure d'Abidjan)
+    if (function_exists('jeu_est_lance') && jeu_est_lance()) {
+        return false;
+    }
+
+    if ($scope === 'inscriptions' && MAINTENANCE_MODE !== 'site' && MAINTENANCE_MODE !== 'inscriptions') {
+        return false;
+    }
+
+    if (MAINTENANCE_MODE === 'inscriptions' && $scope !== 'inscriptions') {
+        return false;
+    }
+
+    return true;
+}
+
+/**
  * Intercepte la requête courante si le mode maintenance est actif.
  * Seul un administrateur authentifié (is_admin = 1 en base) peut accéder au site.
  */
 function verifier_maintenance(string $scope = 'all'): void {
-    if (!defined('MAINTENANCE_MODE') || !MAINTENANCE_MODE) {
-        return;
-    }
-
-    if ($scope === 'inscriptions' && MAINTENANCE_MODE !== 'site' && MAINTENANCE_MODE !== 'inscriptions') {
-        return;
-    }
-
-    if (MAINTENANCE_MODE === 'inscriptions' && $scope !== 'inscriptions') {
+    if (!maintenance_est_active($scope)) {
         return;
     }
 
@@ -218,7 +236,8 @@ function jeu_est_lance(): bool {
 }
 
 /**
- * Retourne le numéro du jour depuis la date de lancement (0 tant que le lancement n'a pas eu lieu).
+ * Retourne le numéro du jour depuis la date de lancement :
+ * 0 avant le 1er janvier 2027, puis 1 le 1er janvier 2027, 2 le 2 janvier, etc.
  */
 function jour_numero(): int {
     $launch = new DateTime(GAME_LAUNCH_DATE);
@@ -226,7 +245,7 @@ function jour_numero(): int {
     if ($today < $launch) {
         return 0;
     }
-    return (int) $launch->diff($today)->days;
+    return 1 + (int) $launch->diff($today)->days;
 }
 /**
  * ====== 4 MOTS PAR JOUR (créneaux de 6h, heure d'Abidjan) ======
@@ -256,7 +275,7 @@ function creneau_libelle(int $c): string {
 
 /** Position du mot dans la liste ordonnée (4 mots consommés par jour). */
 function index_mot_courant(): int {
-    return jour_numero() * CRENEAUX_PAR_JOUR + creneau_actuel();
+    return max(0, jour_numero() - 1) * CRENEAUX_PAR_JOUR + creneau_actuel();
 }
 
 /**
