@@ -982,9 +982,9 @@ function _urlBase64ToUint8Array(base64String) {
 // MODAL DONATION & PAIEMENT SÉCURISÉ (JEKO)
 // ======================
 function openPaymentLink() {
-    const rawLink = window.paymentLink || window.wavePaymentLink || 'https://pay.jeko.africa/pl/de22040e-0dc4-4558-870a-d08a4ffa8f79';
+    const rawLink = window.paymentLink || window.wavePaymentLink || '';
     if (!rawLink || rawLink.trim() === '') {
-        alert("Le lien de paiement n'est pas encore configuré !");
+        alert("Les paiements sont temporairement désactivés le temps du renouvellement sécurisé.");
         return;
     }
 

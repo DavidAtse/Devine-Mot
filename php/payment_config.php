@@ -23,7 +23,7 @@ function charger_config_paiement(): array {
         'api_key'        => getenv('JEKO_API_KEY') ?: '',
         'api_key_id'     => getenv('JEKO_API_KEY_ID') ?: '',
         'webhook_secret' => getenv('JEKO_WEBHOOK_SECRET') ?: '',
-        'payment_link'   => getenv('JEKO_PAYMENT_LINK') ?: getenv('PAYMENT_LINK') ?: 'https://pay.jeko.africa/pl/eb5d782d-b4bb-48a0-9284-99b10b195152',
+        'payment_link'   => getenv('JEKO_PAYMENT_LINK') ?: getenv('PAYMENT_LINK') ?: '',
         'test_mode'      => null,
     ];
 
@@ -65,11 +65,7 @@ function charger_config_paiement(): array {
 
     if ($cfg['test_mode'] === null) {
         $envTest = getenv('JEKO_TEST_MODE');
-        if ($envTest !== false) {
-            $cfg['test_mode'] = filter_var($envTest, FILTER_VALIDATE_BOOLEAN);
-        } else {
-            $cfg['test_mode'] = !$cfg['configured'];
-        }
+        $cfg['test_mode'] = ($envTest !== false) ? filter_var($envTest, FILTER_VALIDATE_BOOLEAN) : false;
     }
 
     return $cfg;
