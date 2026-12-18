@@ -820,38 +820,83 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ======================
-// PARTAGE
+// PARTAGE (MODÈLE VIRAL FAÇON WORDLE — SANS SPOILER)
 // ======================
-function partagerScore() {
+function _emojiParScore(score) {
+    const s = parseFloat(score) || 0;
+    if (s >= 100) return "🎉";
+    if (s >= 75)  return "🔥";
+    if (s >= 50)  return "🥵";
+    if (s >= 25)  return "🌤️";
+    return "🥶";
+}
+
+function _libelleCreneauActuel() {
+    const labels = ["00h–06h", "06h–12h", "12h–18h", "18h–00h"];
+    const c = typeof window.CURRENT_CRENEAU === "number"
+        ? window.CURRENT_CRENEAU
+        : Math.floor(new Date().getHours() / 6);
+    return labels[c] || "00h–06h";
+}
+
+function construireTextePartage() {
     const hist  = chargerHistorique();
     const nb    = hist.length;
     const gagne = hist.some(i => parseFloat(i.score) >= 100);
-    
-    // G�n�ration de la grille (Wordle style)
-    let grille = "";
-    hist.forEach(h => {
-        if (!h.positions) return;
-        h.positions.forEach(p => {
-            if (p === 2 || p === true) grille += "🟩";
-            else if (p === 1) grille += "🟩";
-            else grille += "⬛";
-        });
-        grille += "\n";
+
+    // Parcours chronologique des températures (8 derniers essais max)
+    const chrono = hist.slice().sort((a, b) => (a.ordre || 0) - (b.ordre || 0));
+    const trailItems = chrono.slice(-8).map(h => _emojiParScore(h.score));
+    const trail = trailItems.length > 0 ? trailItems.join(" → ") : "";
+
+    // Grille visuelle compacte (5 derniers essais max pour rester propre sur WhatsApp)
+    const grilleLines = [];
+    chrono.slice(-5).forEach(h => {
+        if (!Array.isArray(h.positions) || h.positions.length === 0) return;
+        const row = h.positions.map(p => (p === 2 || p === true ? "🟩" : "⬛")).join("");
+        grilleLines.push(row + " " + _emojiParScore(h.score));
     });
+    const grille = grilleLines.join("\n");
 
     const jourNode = document.querySelector(".instruction h3");
-    const jourNum = jourNode ? jourNode.innerText.replace("Jour n�", "").trim() : "?";
-    
+    const jourMatch = jourNode ? jourNode.innerText.match(/\d+/) : null;
+    const jourNum = jourMatch ? jourMatch[0] : "1";
+    const slotLabel = _libelleCreneauActuel();
+
     const siteUrl = (window.location.origin || "https://davedev.alwaysdata.net") + (window.BASE_PATH || "") + "/";
-    const txt = gagne
-        ? `J'ai trouvé le mot ivoirien du jour sur iMots CI en ${nb} essai${nb > 1 ? "s" : ""} ! 🇨🇮\n\nViens tester ton vocabulaire et relève le défi ici : ${siteUrl}`
-        : `Le mot ivoirien du jour sur iMots CI est vraiment chaud ! 🇨🇮🔥\n\nViens tester ton vocabulaire et relève le défi ici : ${siteUrl}`;
-    
+
+    if (gagne) {
+        const blocs = [
+            "🇨🇮 *iMots CI* — Jour #" + jourNum + " (" + slotLabel + ")",
+            "🏆 Mot trouvé en *" + nb + " essai" + (nb > 1 ? "s" : "") + "* !"
+        ];
+        if (trail)  blocs.push("🌡️ " + trail);
+        if (grille) blocs.push("\n" + grille);
+        blocs.push("\nTu peux faire mieux ? Relève le défi 👇\n👉 " + siteUrl);
+        return blocs.join("\n");
+    }
+
+    const blocs = [
+        "🇨🇮 *iMots CI* — Jour #" + jourNum + " (" + slotLabel + ")",
+        "🥵 Ce mot ivoirien est vraiment chaud ! (" + nb + " essai" + (nb > 1 ? "s" : "") + ")"
+    ];
+    if (trail) blocs.push("🌡️ " + trail);
+    blocs.push("\nViens m'aider ou tester ton vocabulaire 👇\n👉 " + siteUrl);
+    return blocs.join("\n");
+}
+
+function partagerScore() {
+    const txt = construireTextePartage();
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).catch(() => {});
+    }
+
     if (navigator.share) {
         navigator.share({
-            title: "iMots CI",
+            title: "iMots CI 🇨🇮",
             text: txt
-        }).catch(err => {
+        }).catch(() => {
             window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
         });
     } else {
