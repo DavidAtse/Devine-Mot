@@ -65,8 +65,10 @@ if ($resPacks) {
     }
 }
 
-// Lien de paiement (Jeko / Mobile Money / Wave) — désactivé en attente des nouveaux liens
-$payment_link = getenv('PAYMENT_LINK') ?: getenv('JEKO_PAYMENT_LINK') ?: getenv('WAVE_PAYMENT_LINK') ?: '';
+// Lien de paiement (Jeko / Mobile Money / Wave) — lu depuis env_payment.php hors-webroot
+require_once __DIR__ . '/php/payment_config.php';
+$_payCfg      = charger_config_paiement();
+$payment_link = $_payCfg['payment_link'] ?? '';
 
 $base_dir  = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
 $site_url  = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'davedev.alwaysdata.net') . $base_dir . '/';
