@@ -15,9 +15,11 @@ $conn = db_connect();
 $erreur = '';
 $succes = '';
 
-// Message de bienvenue après inscription
+// Message de bienvenue après inscription ou réinitialisation mot de passe
 if (isset($_GET['nouveau'])) {
     $succes = '✅ Compte créé avec succès, connecte-toi !';
+} elseif (isset($_GET['reset'])) {
+    $succes = '✅ Mot de passe modifié ! Ton avancement et tes pièces sont intacts. Connecte-toi !';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -199,6 +201,11 @@ $conn->close();
                         required
                     >
                     <i class="fa-solid fa-lock"></i>
+                </div>
+                <div style="text-align:right; margin-top:8px;">
+                    <a href="forgot_password.php" style="color:var(--orange); font-size:0.86rem; font-weight:700; text-decoration:none;">
+                        🔑 Mot de passe oublié ?
+                    </a>
                 </div>
             </div>
 
