@@ -148,9 +148,57 @@ try {
     }
 
     if (!$tx) {
+        // Aucun pack de pièces en attente : traiter automatiquement comme un don / soutien financier !
+        if ($isSuccess && $amountFcfa > 0) {
+            $moyenDon = 'Jeko (' . ($methodUsed !== '' ? $methodUsed : 'Mobile Money') . ')';
+
+            // 1. Chercher une intention de don récente (2h) en attente avec ce montant
+            $stDon = $conn->prepare("
+                SELECT id FROM dons
+                WHERE statut = 'en_attente'
+                  AND montant = ?
+                  AND created_at >= DATE_SUB(NOW(), INTERVAL 2 HOUR)
+                ORDER BY id DESC
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stDon->bind_param('i', $amountFcfa);
+            $stDon->execute();
+            $donRow = $stDon->get_result()->fetch_assoc();
+
+            if ($donRow && !empty($donRow['id'])) {
+                $donId = (int) $donRow['id'];
+                $updDon = $conn->prepare("UPDATE dons SET statut = 'confirme', moyen = ?, source = 'jeko_webhook' WHERE id = ?");
+                $updDon->bind_param('si', $moyenDon, $donId);
+                $updDon->execute();
+            } else {
+                // 2. Sinon, insérer directement le soutien confirmé avec le nom du client Jèko
+                $clientName = trim((string) (
+                    $dataNode['clientName']
+                    ?? $payload['clientName']
+                    ?? $dataNode['customer']['name']
+                    ?? $payload['customer']['name']
+                    ?? $dataNode['payerName']
+                    ?? 'Donateur Jeko'
+                ));
+                if ($clientName === '') {
+                    $clientName = 'Donateur Jeko';
+                }
+                $clientName = mb_substr($clientName, 0, 100, 'UTF-8');
+                $insDon = $conn->prepare("INSERT INTO dons (donateur, montant, moyen, statut, source) VALUES (?, ?, ?, 'confirme', 'jeko_webhook')");
+                $insDon->bind_param('sis', $clientName, $amountFcfa, $moyenDon);
+                $insDon->execute();
+            }
+
+            $conn->commit();
+            $conn->close();
+            http_response_code(200);
+            echo json_encode(['ok' => true, 'statut' => 'don_confirme']);
+            exit;
+        }
+
         $conn->rollback();
         $conn->close();
-        // Répondre 200 OK si c'est un autre paiement du magasin (ex: un don) pour éviter les retries Jèko
         http_response_code(200);
         echo json_encode(['ok' => true, 'statut' => 'ignore_aucune_commande_en_attente']);
         exit;
@@ -181,7 +229,24 @@ try {
         $stUpd->bind_param('ssssi', $now, $providerTxId, $methodUsed, $rawToStore, $txId);
         $stUpd->execute();
 
-        modifier_pieces($conn, (int) $tx['user_id'], (int) $tx['coins'], 'achat_pack', $reference ?: $providerTxId);
+        $txUserId = (int) $tx['user_id'];
+        $txCoins  = (int) $tx['coins'];
+        $txMontant = (int) $tx['montant_fcfa'];
+        modifier_pieces($conn, $txUserId, $txCoins, 'achat_pack', $reference ?: $providerTxId);
+
+        // Enregistrer automatiquement le paiement dans `dons` (Soutiens financiers & Chiffre d'affaires admin)
+        $nomJoueur = 'Joueur #' . $txUserId;
+        $stNom = $conn->prepare('SELECT username FROM users WHERE id = ? LIMIT 1');
+        $stNom->bind_param('i', $txUserId);
+        $stNom->execute();
+        $uNom = $stNom->get_result()->fetch_assoc();
+        if ($uNom && !empty($uNom['username'])) {
+            $nomJoueur = $uNom['username'];
+        }
+        $moyenLabel = 'Jeko (' . ($methodUsed !== '' ? $methodUsed : 'Mobile Money') . ') · Pack ' . $txCoins . ' pièces';
+        $insCA = $conn->prepare("INSERT INTO dons (user_id, donateur, montant, moyen, statut, source, created_at) VALUES (?, ?, ?, ?, 'confirme', 'jeko_pack', ?)");
+        $insCA->bind_param('isiss', $txUserId, $nomJoueur, $txMontant, $moyenLabel, $now);
+        $insCA->execute();
 
         $conn->commit();
         $conn->close();
