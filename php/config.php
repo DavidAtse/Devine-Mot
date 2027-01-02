@@ -188,6 +188,7 @@ define('COINS_COST_LETTRE',       15); // Coût pour révéler une lettre
 define('COINS_COST_DEFINITION',   25); // Coût pour révéler un indice de définition
 define('COINS_BONUS_TOP3',        10); // Bonus supplémentaire pour les 3 premiers d'un créneau
 define('COINS_BONUS_PARRAINAGE',  25); // Bonus pour parrain + filleul à la 1re victoire du filleul
+define('COINS_BONUS_NOTIFS',      10); // Bonus unique offert à l'activation des rappels push
 
 date_default_timezone_set(TIMEZONE);
 
@@ -713,6 +714,47 @@ function garantir_mots_planifies(mysqli $conn, int $nbJours = 7): void {
     }
 }
 
+
+/**
+ * Retourne le mot et la définition du créneau immédiatement précédent (si déjà passé depuis le lancement).
+ */
+function obtenir_mot_creneau_precedent(mysqli $conn): ?array {
+    if (!jeu_est_lance()) {
+        return null;
+    }
+    $c = creneau_actuel();
+    if ($c > 0) {
+        $prevDate = date('Y-m-d');
+        $prevC    = $c - 1;
+    } else {
+        $prevDate = date('Y-m-d', strtotime('-1 day'));
+        $prevC    = CRENEAUX_PAR_JOUR - 1;
+    }
+    if ($prevDate < GAME_LAUNCH_DATE) {
+        return null;
+    }
+    $st = $conn->prepare('SELECT mot FROM mots_du_jour WHERE date_jour = ? AND creneau = ? LIMIT 1');
+    $st->bind_param('si', $prevDate, $prevC);
+    $st->execute();
+    $row = $st->get_result()->fetch_assoc();
+    if (!$row || empty(trim((string)$row['mot']))) {
+        return null;
+    }
+    $mot = mb_strtoupper(trim((string)$row['mot']), 'UTF-8');
+    $def = '';
+    $stDef = $conn->prepare('SELECT definition FROM mots WHERE UPPER(mot) = ? LIMIT 1');
+    $stDef->bind_param('s', $mot);
+    $stDef->execute();
+    $dRow = $stDef->get_result()->fetch_assoc();
+    if ($dRow && !empty(trim((string)$dRow['definition']))) {
+        $def = trim((string)$dRow['definition']);
+    }
+    return [
+        'mot'        => $mot,
+        'definition' => $def,
+        'libelle'    => creneau_libelle($prevC),
+    ];
+}
 
 /**
  * Retourne les détails du créneau immédiatement suivant le créneau actif.

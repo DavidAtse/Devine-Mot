@@ -44,9 +44,26 @@ if ($action === 'subscribe') {
     );
     $stmt->bind_param('isss', $userId, $endpoint, $p256dh, $auth);
     $stmt->execute();
+
+    // Bonus unique (+10 pièces) à la toute première activation des notifications push
+    $bonusCoins = 0;
+    $chkBonus = $conn->prepare("SELECT id FROM coin_ledger WHERE user_id = ? AND raison = 'bonus_notif_push' LIMIT 1");
+    $chkBonus->bind_param('i', $userId);
+    $chkBonus->execute();
+    if ($chkBonus->get_result()->num_rows === 0) {
+        $bonusCoins = defined('COINS_BONUS_NOTIFS') ? COINS_BONUS_NOTIFS : 10;
+        $nouveauSolde = modifier_pieces($conn, $userId, $bonusCoins, 'bonus_notif_push', 'activation_rappels');
+    } else {
+        $nouveauSolde = obtenir_solde_pieces($conn, $userId);
+    }
+
     $conn->close();
 
-    echo json_encode(['ok' => true]);
+    echo json_encode([
+        'ok'          => true,
+        'bonus_coins' => $bonusCoins,
+        'coins'       => $nouveauSolde,
+    ]);
 
 } else { // unsubscribe
     $conn   = db_connect();

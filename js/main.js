@@ -947,7 +947,7 @@ async function _updateNotifButton() {
             btn.style.borderColor = 'rgba(255,80,80,0.35)';
             btn.style.color = '#ff5050';
         } else {
-            btn.textContent = 'Activer les rappels';
+            btn.textContent = '🔔 Activer les rappels (+10 🪙)';
             btn.style.background = '';
             btn.style.borderColor = '';
             btn.style.color = '#F77F00';
@@ -957,7 +957,7 @@ async function _updateNotifButton() {
         btn.disabled = true;
         btn.style.opacity = '0.5';
     } else {
-        btn.textContent = 'Activer les rappels';
+        btn.textContent = '🔔 Activer les rappels (+10 🪙)';
     }
 }
 
@@ -993,11 +993,23 @@ async function toggleNotification() {
             applicationServerKey: _urlBase64ToUint8Array(window.vapidKey)
         });
         const subJson = sub.toJSON();
-        await fetch(window.BASE_PATH + '/php/push-subscribe.php', {
+        const resp = await fetch(window.BASE_PATH + '/php/push-subscribe.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken },
             body: JSON.stringify({ action: 'subscribe', subscription: subJson })
         });
+        const data = await resp.json().catch(() => ({}));
+        if (data && data.ok && data.bonus_coins > 0) {
+            const balEl = document.getElementById('coinBalance');
+            if (balEl && typeof data.coins === 'number') balEl.textContent = data.coins;
+            const shopBal = document.getElementById('shopCoinBalance');
+            if (shopBal && typeof data.coins === 'number') shopBal.textContent = data.coins;
+            if (typeof afficherToast === 'function') {
+                afficherToast(`🎉 Rappels activés ! +${data.bonus_coins} 🪙 offertes !`);
+            } else {
+                alert(`🎉 Rappels activés ! Tu viens de gagner +${data.bonus_coins} 🪙 offertes !`);
+            }
+        }
         _updateNotifButton();
     } catch (err) {
         console.error('Push subscribe error:', err);

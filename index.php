@@ -75,6 +75,9 @@ $site_url  = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 $inviteUrl = $site_url . 'inscription/register.php?ref=' . rawurlencode($rawUsername);
 $waInvite  = 'https://wa.me/?text=' . rawurlencode("🇨🇮🔥 Viens tester ton vocabulaire ivoirien sur *iMots CI* !\n\nInscris-toi avec mon lien et gagne *+" . COINS_BONUS_INSCRIPTION . " 🪙* + *+" . COINS_BONUS_PARRAINAGE . " 🪙 bonus* dès ton 1er mot trouvé :\n👉 " . $inviteUrl);
 
+// Mot du créneau précédent (pour éliminer la frustration quand un mot a été raté)
+$prevWordInfo = obtenir_mot_creneau_precedent($conn);
+
 $conn->close();
 ?>
 <!DOCTYPE html>
@@ -303,6 +306,18 @@ $conn->close();
                 </div>
             </header>
 
+            <?php if ($prevWordInfo): ?>
+            <div class="prev-word-banner" role="region" aria-label="Mot du créneau précédent">
+                <div class="prev-word-top">
+                    <span class="prev-word-tag">⏮️ Mot précédent (<?= htmlspecialchars($prevWordInfo['libelle']) ?>)</span>
+                    <strong class="prev-word-val"><?= htmlspecialchars($prevWordInfo['mot']) ?></strong>
+                </div>
+                <?php if ($prevWordInfo['definition'] !== ''): ?>
+                    <p class="prev-word-def">📚 <?= htmlspecialchars(mb_strimwidth($prevWordInfo['definition'], 0, 170, '…', 'UTF-8')) ?></p>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
+
             <!-- Tuiles indices : longueur + lettres confirmées -->
             <div class="tuiles-wrapper">
                 <div id="tuiles" class="tuiles" aria-label="Indices">
@@ -402,7 +417,7 @@ $conn->close();
                     Voir la définition du mot
                 </button>
                 <button id="notifBtn" onclick="toggleNotification()" class="btn-principal" style="display:none; width:100%; padding: 15px; font-size: 15px; border-radius: 10px; background: #FACC15; color: #1a1008; font-weight: 700; box-shadow: 0 4px 10px rgba(250, 204, 21, 0.3);">
-                    Activer les rappels
+                    🔔 Activer les rappels (+10 🪙)
                 </button>
                 <button id="donateOpenBtn" onclick="ouvrirDonate()" class="btn-principal" style="width:100%; padding: 15px; font-size: 15px; border-radius: 10px; background: linear-gradient(135deg, #FF9900, #F77F00); color: #1a1008; font-weight: 700; box-shadow: 0 4px 10px rgba(247, 127, 0, 0.3); text-transform: uppercase;">
                     SOUTENIR LE JEU

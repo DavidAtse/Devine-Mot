@@ -48,6 +48,55 @@ $refTotal    = (int) ($refRow['total_ref'] ?? 0);
 $refValides  = (int) ($refRow['valides'] ?? 0);
 $refCoinsWin = $refValides * COINS_BONUS_PARRAINAGE;
 
+// Statistiques pour les Badges & Trophées (100 % serveur)
+$stNuit = $conn->prepare('SELECT COUNT(*) FROM scores WHERE user_id = ? AND trouve = 1 AND creneau = 0');
+$stNuit->bind_param('i', $userId);
+$stNuit->execute();
+$victoiresNuit = (int) ($stNuit->get_result()->fetch_row()[0] ?? 0);
+
+$stSansIndice = $conn->prepare('
+    SELECT COUNT(*)
+    FROM scores s
+    WHERE s.user_id = ? AND s.trouve = 1
+      AND NOT EXISTS (
+          SELECT 1 FROM indices_utilises iu
+          WHERE iu.user_id = s.user_id AND iu.date_jour = s.date_jour AND iu.creneau = s.creneau
+      )
+');
+$stSansIndice->bind_param('i', $userId);
+$stSansIndice->execute();
+$victoiresSansIndice = (int) ($stSansIndice->get_result()->fetch_row()[0] ?? 0);
+
+$badges = [
+    ['ico' => '🎯', 'nom' => 'Première victoire',   'desc' => 'Trouver ton 1er mot',             'ok' => $victoires >= 1],
+    ['ico' => '⚡', 'nom' => "Tireur d'élite",      'desc' => 'Trouver en 2 essais ou moins',    'ok' => ($meilleur !== null && $meilleur <= 2)],
+    ['ico' => '🌅', 'nom' => 'Noctambule 00h–06h',  'desc' => 'Gagner sur le créneau 00h–06h',   'ok' => $victoiresNuit >= 1],
+    ['ico' => '🧠', 'nom' => 'Sans indice',         'desc' => '3 victoires sans aucun indice',   'ok' => $victoiresSansIndice >= 3],
+    ['ico' => '🔥', 'nom' => 'Série de feu',        'desc' => '3 jours consécutifs de victoire', 'ok' => $serie >= 3],
+    ['ico' => '📣', 'nom' => 'Ambassadeur CI',      'desc' => 'Parrainer au moins 1 ami validé', 'ok' => $refValides >= 1],
+];
+$nbBadgesDebloques = count(array_filter($badges, static fn($b) => $b['ok']));
+
+// Mon Dico Ivoirien : tous les mots découverts par le joueur + définitions
+$totalMotsCatalogue = (int) ($conn->query('SELECT COUNT(*) FROM mots')->fetch_row()[0] ?? 0);
+$stDico = $conn->prepare('
+    SELECT
+        mdj.mot,
+        s.tentatives,
+        s.date_jour,
+        s.creneau,
+        s.created_at,
+        (SELECT m.definition FROM mots m WHERE UPPER(m.mot) = UPPER(mdj.mot) LIMIT 1) AS definition
+    FROM scores s
+    INNER JOIN mots_du_jour mdj ON mdj.date_jour = s.date_jour AND mdj.creneau = s.creneau
+    WHERE s.user_id = ? AND s.trouve = 1 AND mdj.mot IS NOT NULL AND mdj.mot != ""
+    ORDER BY s.created_at DESC
+    LIMIT 100
+');
+$stDico->bind_param('i', $userId);
+$stDico->execute();
+$motsDecouverts = $stDico->get_result()->fetch_all(MYSQLI_ASSOC);
+
 $conn->close();
 
 // Lien de parrainage personnel
@@ -178,6 +227,48 @@ function _calculer_serie(mysqli $conn, int $userId): int {
         <a href="<?= htmlspecialchars($waHref) ?>" target="_blank" rel="noopener noreferrer" class="btn-wa-invite">
             <i class="fa-brands fa-whatsapp"></i> Inviter sur WhatsApp (+<?= COINS_BONUS_PARRAINAGE ?> 🪙)
         </a>
+    </div>
+
+    <!-- BADGES & TROPHÉES -->
+    <div class="card badges-card">
+        <div class="section-head">
+            <h3>🏅 Mes Badges & Trophées</h3>
+            <span class="section-pill"><?= $nbBadgesDebloques ?> / <?= count($badges) ?></span>
+        </div>
+        <div class="badges-grid">
+            <?php foreach ($badges as $b): ?>
+                <div class="badge-tile <?= $b['ok'] ? 'unlocked' : 'locked' ?>">
+                    <span class="badge-ico"><?= $b['ico'] ?></span>
+                    <div class="badge-nom"><?= htmlspecialchars($b['nom']) ?></div>
+                    <div class="badge-desc"><?= htmlspecialchars($b['desc']) ?></div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+
+    <!-- MON DICO IVOIRIEN (CARNET DES MOTS DÉCOUVERTS) -->
+    <div class="card dico-card">
+        <div class="section-head">
+            <h3>📚 Mon Dico Ivoirien</h3>
+            <span class="section-pill"><?= count($motsDecouverts) ?> / <?= number_format($totalMotsCatalogue, 0, ',', ' ') ?> mots</span>
+        </div>
+        <?php if (empty($motsDecouverts)): ?>
+            <p class="dico-empty">Trouve ton premier mot pour commencer ta collection culturelle ivoirienne ! 🇨🇮</p>
+        <?php else: ?>
+            <div class="dico-list">
+                <?php foreach ($motsDecouverts as $md): ?>
+                    <div class="dico-item">
+                        <div class="dico-item-top">
+                            <strong class="dico-mot"><?= htmlspecialchars($md['mot']) ?></strong>
+                            <span class="dico-meta"><?= (int)$md['tentatives'] ?> essai<?= (int)$md['tentatives'] > 1 ? 's' : '' ?> · <?= date('d/m', strtotime($md['date_jour'])) ?></span>
+                        </div>
+                        <?php if (!empty(trim((string)$md['definition']))): ?>
+                            <p class="dico-def"><?= htmlspecialchars(mb_strimwidth(trim((string)$md['definition']), 0, 180, '…', 'UTF-8')) ?></p>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
     </div>
 
     <?php if ($total === 0): ?>

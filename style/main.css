@@ -2917,3 +2917,42 @@ header img.logo-img:hover {
         grid-column: span 3;
     }
 }
+
+/* ===== BANDEAU MOT DU CRÉNEAU PRÉCÉDENT ===== */
+.prev-word-banner {
+    margin: 12px auto 8px;
+    padding: 11px 15px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(247, 127, 0, 0.13), rgba(0, 158, 96, 0.11));
+    border: 1px solid rgba(255, 215, 0, 0.32);
+    text-align: left;
+    max-width: 560px;
+}
+.prev-word-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.prev-word-tag {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: rgba(253, 248, 240, 0.75);
+}
+.prev-word-val {
+    font-family: 'Paytone One', sans-serif;
+    font-size: 1.02rem;
+    letter-spacing: 1px;
+    color: #FFD700;
+    background: rgba(15, 12, 7, 0.55);
+    padding: 3px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 215, 0, 0.35);
+}
+.prev-word-def {
+    margin: 6px 0 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: rgba(253, 248, 240, 0.86);
+}

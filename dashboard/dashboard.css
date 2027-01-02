@@ -485,3 +485,94 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
         transition-duration: 0.01ms !important;
     }
 }
+
+/* ===== BADGES & MON DICO IVOIRIEN (PROFIL) ===== */
+.section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+.section-head h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    color: #FFD700;
+}
+.section-pill {
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(247, 127, 0, 0.18);
+    border: 1px solid rgba(247, 127, 0, 0.45);
+    color: #FDE047;
+}
+.badges-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.badge-tile {
+    padding: 12px 10px;
+    border-radius: 12px;
+    text-align: center;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+}
+.badge-tile.unlocked {
+    border-color: rgba(34, 197, 94, 0.55);
+    background: linear-gradient(145deg, rgba(0, 158, 96, 0.2), rgba(255, 215, 0, 0.1));
+}
+.badge-tile.locked {
+    opacity: 0.48;
+    filter: grayscale(0.75);
+}
+.badge-ico { display: block; font-size: 1.65rem; margin-bottom: 4px; }
+.badge-nom { font-weight: 800; font-size: 0.86rem; color: #FDF8F0; }
+.badge-desc { font-size: 0.74rem; color: rgba(253, 248, 240, 0.72); margin-top: 3px; line-height: 1.3; }
+
+.dico-empty {
+    font-size: 0.86rem;
+    color: rgba(253, 248, 240, 0.65);
+    text-align: center;
+    margin: 6px 0;
+}
+.dico-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+.dico-item {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.045);
+    border-left: 3px solid #009E60;
+}
+.dico-item-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.dico-mot {
+    color: #FFD700;
+    font-size: 0.95rem;
+    letter-spacing: 0.6px;
+}
+.dico-meta {
+    font-size: 0.75rem;
+    color: rgba(253, 248, 240, 0.62);
+}
+.dico-def {
+    margin: 5px 0 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: rgba(253, 248, 240, 0.85);
+}
+@media (min-width: 600px) {
+    .badges-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
