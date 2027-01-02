@@ -1183,46 +1183,84 @@ document.querySelectorAll('.close, .close-modal').forEach(btn => {
 
 
 // ======================
-// PWA INSTALLATION PROMPT
+// PWA INSTALLATION & RÉINSTALLATION FIABLE (Android & iPhone)
 // ======================
-let deferredPrompt;
+let deferredPrompt = null;
+
+const isIos = () => /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
+const isStandalone = () =>
+    (('standalone' in window.navigator) && window.navigator.standalone) ||
+    window.matchMedia('(display-mode: standalone)').matches;
+
+function _pwaBannerEnPause() {
+    const ts = parseInt(localStorage.getItem('pwa_dismissed_at') || '0', 10);
+    return ts > 0 && (Date.now() - ts) < (24 * 60 * 60 * 1000); // 24h max au lieu de bloquer à vie
+}
+
+// Toujours afficher le bouton manuel d'installation tant qu'on n'est pas déjà dans l'appli installée
+window.addEventListener('DOMContentLoaded', () => {
+    const manBtn = document.getElementById('pwaManualInstallBtn');
+    if (manBtn && !isStandalone()) {
+        manBtn.style.display = 'block';
+    }
+});
+
+window.installerPwaManuel = async function() {
+    if (deferredPrompt) {
+        try {
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+            const banner = document.getElementById('pwaInstallBanner');
+            if (banner) banner.style.display = 'none';
+            return;
+        } catch (_) {}
+    }
+    const modal = document.getElementById('pwaGuideModal');
+    if (modal) {
+        modal.style.display = 'flex';
+    }
+};
 
 window.addEventListener('beforeinstallprompt', (e) => {
-    // Empêcher l'affichage automatique du navigateur (Android)
     e.preventDefault();
     deferredPrompt = e;
-    
-    // Si l'utilisateur a déjà fermé la bannière, on ne lui montre plus
-    if (localStorage.getItem('pwa_dismissed') === 'true') return;
+
+    const manBtn = document.getElementById('pwaManualInstallBtn');
+    if (manBtn && !isStandalone()) manBtn.style.display = 'block';
+
+    if (_pwaBannerEnPause() || isStandalone()) return;
 
     const banner = document.getElementById('pwaInstallBanner');
     const btn = document.getElementById('pwaInstallBtn');
     const txt = document.getElementById('pwaInstallText');
-    
+
     if (banner && btn) {
         txt.innerHTML = "Joue plus facilement, installe le jeu directement sur ton écran d'accueil !";
         banner.style.display = 'block';
         btn.style.display = 'block';
-        
-        btn.addEventListener('click', async () => {
+        btn.onclick = async () => {
             banner.style.display = 'none';
-            deferredPrompt.prompt();
-            const { outcome } = await deferredPrompt.userChoice;
-            deferredPrompt = null;
-        });
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                await deferredPrompt.userChoice;
+                deferredPrompt = null;
+            }
+        };
     }
 });
 
-// Détection iOS pour instruction manuelle
-const isIos = () => {
-    const userAgent = window.navigator.userAgent.toLowerCase();
-    return /iphone|ipad|ipod/.test(userAgent);
-};
-const isStandalone = () => ('standalone' in window.navigator) && window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    localStorage.removeItem('pwa_dismissed_at');
+    const banner = document.getElementById('pwaInstallBanner');
+    const manBtn = document.getElementById('pwaManualInstallBtn');
+    if (banner) banner.style.display = 'none';
+    if (manBtn) manBtn.style.display = 'none';
+});
 
-// Afficher la bannière iOS si pas déjà installé et pas fermé
-if (isIos() && !isStandalone() && localStorage.getItem('pwa_dismissed') !== 'true') {
-    // Petit délai pour ne pas gêner immédiatement le chargement de la page
+// Afficher la bannière iOS si pas déjà installé et pas fermé dans les dernières 24h
+if (isIos() && !isStandalone() && !_pwaBannerEnPause()) {
     setTimeout(() => {
         const banner = document.getElementById('pwaInstallBanner');
         const txt = document.getElementById('pwaInstallText');
@@ -1234,8 +1272,9 @@ if (isIos() && !isStandalone() && localStorage.getItem('pwa_dismissed') !== 'tru
 }
 
 window.fermerPwaBanner = function() {
-    document.getElementById('pwaInstallBanner').style.display = 'none';
-    localStorage.setItem('pwa_dismissed', 'true');
+    const banner = document.getElementById('pwaInstallBanner');
+    if (banner) banner.style.display = 'none';
+    localStorage.setItem('pwa_dismissed_at', String(Date.now()));
 };
 
 // Fermeture en cliquant sur l'arrière-plan de la modale

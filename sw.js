@@ -1,5 +1,5 @@
 /* Service Worker — iMots CI */
-const CACHE_NAME = 'imots-ci-v5';
+const CACHE_NAME = 'imots-ci-v6';
 
 /* Installation : on ne prÃ©cache RIEN â€” les pages PHP sont dynamiques */
 self.addEventListener('install', e => {

@@ -256,7 +256,7 @@ $conn->close();
             <div class="game-flag-stripe" aria-hidden="true"></div>
             <header>
                 <div class="game-logo-showcase">
-                    <img class="logo-img" src="assets/logo.png" alt="iMots CI - Les mots d'ici, un défi chaque jour" width="260" height="149">
+                    <img class="logo-img" src="assets/logo.png?v=2027" alt="iMots CI - Les mots d'ici, un défi chaque jour" width="260" height="149">
                     <svg class="imots-svg-logo" viewBox="0 0 280 68" role="img" aria-label="iMots CI">
                         <g class="tile-group tile-1">
                             <rect x="6" y="8" width="46" height="50" rx="12" fill="#F77F00" stroke="#FFD700" stroke-width="2"/>
@@ -419,6 +419,9 @@ $conn->close();
                 <button id="notifBtn" onclick="toggleNotification()" class="btn-principal" style="display:none; width:100%; padding: 15px; font-size: 15px; border-radius: 10px; background: #FACC15; color: #1a1008; font-weight: 700; box-shadow: 0 4px 10px rgba(250, 204, 21, 0.3);">
                     🔔 Activer les rappels (+10 🪙)
                 </button>
+                <button id="pwaManualInstallBtn" onclick="installerPwaManuel()" class="btn-secondaire" style="display:none; width:100%; padding: 14px; font-size: 15px; border-radius: 10px; border: 2px solid #38bdf8; color: #38bdf8; font-weight: 700;">
+                    📱 Installer l'application (Android / iPhone)
+                </button>
                 <button id="donateOpenBtn" onclick="ouvrirDonate()" class="btn-principal" style="width:100%; padding: 15px; font-size: 15px; border-radius: 10px; background: linear-gradient(135deg, #FF9900, #F77F00); color: #1a1008; font-weight: 700; box-shadow: 0 4px 10px rgba(247, 127, 0, 0.3); text-transform: uppercase;">
                     SOUTENIR LE JEU
                 </button>
@@ -439,6 +442,40 @@ $conn->close();
     </main>
 
     
+
+            <!-- MODAL GUIDE INSTALLATION / RÉINSTALLATION PWA -->
+            <div class="modal" id="pwaGuideModal">
+                <div class="modal-content def-modal-content" style="max-width: 460px;">
+                    <span class="close" data-close="pwaGuideModal" onclick="document.getElementById('pwaGuideModal').style.display='none'">&times;</span>
+                    <div class="def-header">
+                        <span class="def-icon" style="font-size:38px;">📱</span>
+                        <h3 style="font-size:20px; color:var(--orange);">Installer / Réinstaller iMots CI</h3>
+                    </div>
+                    <div class="def-corps" style="padding: 14px 16px; text-align: left; font-size: 13.5px; line-height: 1.55;">
+                        <p style="margin:0 0 10px; color:var(--texte);">
+                            Si tu avais déjà installé puis désinstallé l'application, Chrome peut masquer la fenêtre automatique pendant quelques jours. Tu peux toujours l'installer manuellement en 5 secondes :
+                        </p>
+                        <div style="background:rgba(34,197,94,0.12); border-left:3px solid #22c55e; padding:10px 12px; border-radius:8px; margin-bottom:10px;">
+                            <strong>🤖 Android (Chrome) :</strong><br>
+                            1. Appuie sur les <strong>3 points (⋮)</strong> en haut à droite.<br>
+                            2. Choisis <strong>« Installer l'application »</strong> ou <strong>« Ajouter à l'écran d'accueil »</strong>.<br>
+                            3. Confirme en appuyant sur <strong>Installer</strong>.
+                        </div>
+                        <div style="background:rgba(56,189,248,0.12); border-left:3px solid #38bdf8; padding:10px 12px; border-radius:8px; margin-bottom:10px;">
+                            <strong>🍎 iPhone (Safari) :</strong><br>
+                            1. Ouvre le site dans <strong>Safari</strong>.<br>
+                            2. Appuie sur le bouton <strong>Partager (⬆️)</strong> en bas.<br>
+                            3. Choisis <strong>« Sur l'écran d'accueil »</strong> puis <strong>Ajouter</strong>.
+                        </div>
+                        <p style="margin:0; font-size:12.5px; color:#FDE047;">
+                            🔔 Une fois l'appli ouverte depuis ton écran d'accueil, clique sur <strong>« Activer les rappels (+10 🪙) »</strong> !
+                        </p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('pwaGuideModal').style.display='none'" class="btn-principal" style="width:100%; padding:13px; font-size:15px; font-weight:800; background:linear-gradient(135deg, var(--vert), var(--vert2)); border:none; border-radius:10px; color:#fff; cursor:pointer;">
+                        J'ai compris ✅
+                    </button>
+                </div>
+            </div>
 
             <!-- MODAL RÈGLES -->
             <div class="modal" id="rulesModal">

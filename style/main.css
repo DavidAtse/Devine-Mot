@@ -1143,7 +1143,7 @@ header > p:first-of-type {
     width: min(240px, 70%);
     height: auto;
     border-radius: 16px;
-    background: #fff;
+    background: linear-gradient(135deg, #FFE2A8, #E2D9B8);
     box-shadow: 0 4px 20px rgba(0,0,0,0.35);
     margin: 0 auto 10px;
 }
@@ -2359,8 +2359,8 @@ header img.logo-img {
     width: min(210px, 68%);
     height: auto;
     border-radius: 18px;
-    background: var(--blanc);
-    padding: 5px 10px;
+    background: linear-gradient(135deg, #FFE2A8, #E2D9B8);
+    padding: 0;
     border: 2px solid rgba(255, 215, 0, 0.55);
     box-shadow:
         0 8px 24px rgba(0, 0, 0, 0.55),

@@ -221,8 +221,8 @@ body::before {
     width: min(195px, 68%);
     height: auto;
     border-radius: 18px;
-    background: var(--blanc);
-    padding: 5px 10px;
+    background: linear-gradient(135deg, #FFE2A8, #E2D9B8);
+    padding: 0;
     border: 2px solid rgba(255, 215, 0, 0.55);
     box-shadow:
         0 8px 26px rgba(0, 0, 0, 0.55),
