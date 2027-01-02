@@ -716,6 +716,113 @@ function garantir_mots_planifies(mysqli $conn, int $nbJours = 7): void {
 
 
 /**
+ * Génère automatiquement un indice mystère gratuit, varié et déterministe pour un créneau donné
+ * (même indice affiché automatiquement pour tout le créneau, sans bouton à cliquer).
+ */
+function generer_indice_gratuit_creneau(mysqli $conn, string $date, int $creneau, string $motDuJour): string {
+    $mot = mb_strtoupper(trim($motDuJour), 'UTF-8');
+    if ($mot === '') return '';
+
+    $mapAcc = [
+        'À'=>'A','Â'=>'A','Ä'=>'A','Á'=>'A',
+        'É'=>'E','È'=>'E','Ê'=>'E','Ë'=>'E',
+        'Î'=>'I','Ï'=>'I','Í'=>'I',
+        'Ô'=>'O','Ö'=>'O','Ó'=>'O',
+        'Ù'=>'U','Û'=>'U','Ü'=>'U','Ú'=>'U',
+        'Ç'=>'C','Œ'=>'OE','Æ'=>'AE',
+    ];
+    $defBase     = strtr($mot, $mapAcc);
+    $lettresMDJ  = preg_split('//u', $mot, -1, PREG_SPLIT_NO_EMPTY);
+    $longueurMDJ = count($lettresMDJ);
+
+    $charades = [
+        'GARBA'        => "🎭 Devinette : On me déguste chaud au bord de la route avec de l'attiéké, du thon frit et du piment !",
+        'ATTIEKE'      => "🎭 Devinette : Semoule star de la Côte d'Ivoire, inséparable du poisson braisé ou du thon !",
+        'FOUTOU'       => "🎭 Devinette : On me pile avec amour dans un mortier pour accompagner la sauce graine ou arachide !",
+        'ALLOCO'       => "🎭 Devinette : Doré, sucré et croustillant, impossible de résister à mon odeur le soir au quartier !",
+        'PLACALI'      => "🎭 Devinette : Pâte toute douce qui adore nager dans une bonne sauce gombo ou kplala !",
+        'KEDJENOU'     => "🎭 Devinette : Je mijote doucement à l'étouffée sans une goutte d'eau ajoutée !",
+        'CHOUKOUYA'    => "🎭 Devinette : Mon parfum d'épices sur la braise attire tout le monde au maquis le soir !",
+        'BISSAP'       => "🎭 Devinette : Bien glacé et tout rouge, je rafraîchis toute la Côte d'Ivoire !",
+        'GNAMANKOUDJI' => "🎭 Devinette : Je pique un peu la gorge, mais bien frais je réveille tout de suite !",
+        'GBAKA'        => "🎭 Devinette : Mon apprenti crie la destination accroché à ma porte dans tout Abidjan !",
+        'MAQUIS'       => "🎭 Devinette : Lieu sacré où l'on partage braisé, musique et bonne ambiance à ciel ouvert !",
+        'NOUCHI'       => "🎭 Devinette : Langage urbain super créatif né dans les rues d'Abidjan !",
+        'ZOUGLOU'      => "🎭 Devinette : Musique 100 % ivoirienne née dans les cités universitaires, drôle et engagée !",
+        'ABIDJAN'      => "🎭 Devinette : On m'appelle la Perle des Lagunes et je ne dors presque jamais !",
+        'YAMOUSSOUKRO' => "🎭 Devinette : Capitale politique célèbre pour sa gigantesque basilique et ses crocodiles !",
+        'BOUAKE'       => "🎭 Devinette : Grande métropole carrefour au cœur du Centre ivoirien !",
+        'YOPOUGON'     => "🎭 Devinette : Plus grande commune d'Abidjan, reine incontestée de l'ambiance !",
+        'COCODY'       => "🎭 Devinette : Commune résidentielle et universitaire connue pour la Riviera et les Deux-Plateaux !",
+        'ABOBO'        => "🎭 Devinette : Grande commune populaire et pleine de vie au nord d'Abidjan !",
+        'BASSAM'       => "🎭 Devinette : Première capitale du pays, célèbre pour ses plages et son patrimoine UNESCO !",
+        'ASSINIE'      => "🎭 Devinette : Coin de paradis entre océan et lagune prisé tous les week-ends !",
+        'MAN'          => "🎭 Devinette : Surnommée la ville aux 18 montagnes, célèbre pour ses cascades !",
+        'KORHOGO'      => "🎭 Devinette : Capitale culturelle du Grand Nord, terre des tisserands et du balafon !",
+        'DROGBA'       => "🎭 Devinette : Attaquant légendaire et ancien capitaine emblématique des Éléphants !",
+        'ELEPHANT'     => "🎭 Devinette : Animal majestueux qui représente fièrement toute la Côte d'Ivoire !",
+        'CACAO'        => "🎭 Devinette : Or brun dont la Côte d'Ivoire est le champion du monde !",
+        'KOLA'         => "🎭 Devinette : Petite noix offerte en signe d'hospitalité et de respect chez les anciens !",
+        'ZAOULI'       => "🎭 Devinette : Danse spectaculaire et masque du peuple Gouro classé à l'UNESCO !",
+        'AWALE'        => "🎭 Devinette : Jeu de stratégie ancestral qui se joue avec des graines sur un plateau en bois !",
+        'PAGNE'        => "🎭 Devinette : Tissu haut en couleurs qui illumine toutes les fêtes et cérémonies !",
+    ];
+
+    $candidats = [];
+    if (isset($charades[$defBase])) {
+        $candidats[] = $charades[$defBase];
+    }
+
+    $defStmt = $conn->prepare('SELECT definition FROM mots WHERE UPPER(mot) = ? OR UPPER(mot) = ? LIMIT 1');
+    $defStmt->bind_param('ss', $mot, $defBase);
+    $defStmt->execute();
+    $defRow   = $defStmt->get_result()->fetch_assoc();
+    $defBrute = trim($defRow['definition'] ?? '');
+
+    if ($defBrute !== '') {
+        $masque  = str_repeat('•', $longueurMDJ);
+        $extrait = preg_replace('/' . preg_quote($mot, '/') . '/iu', $masque, $defBrute);
+        if ($defBase !== $mot) {
+            $extrait = preg_replace('/' . preg_quote($defBase, '/') . '/iu', $masque, $extrait);
+        }
+        $extrait = preg_replace('/\s+/', ' ', trim($extrait));
+        if (mb_strlen($extrait, 'UTF-8') > 95) {
+            $extrait = mb_substr($extrait, 0, 92, 'UTF-8') . '…';
+        }
+        $candidats[] = "🔍 Extrait mystère : « {$extrait} »";
+
+        $lowDef = mb_strtolower($defBrute, 'UTF-8');
+        if (preg_match('/(plat|sauce|boisson|fruit|beignet|viande|poisson|manioc|banane|jus|bière|pâte|bouillie|épice|condiment|manger|cuisine|riz|igname)/u', $lowDef)) {
+            $candidats[] = "🍲 Piste d'ambiance : Ça se mange, ça se boit ou ça sent bon la cuisine !";
+        } elseif (preg_match('/(ville|commune|quartier|région|capitale|fleuve|parc|montagne|lagune|plage|village|nord|sud|ouest|est|abidjan)/u', $lowDef)) {
+            $candidats[] = "🗺️ Piste d'ambiance : C'est un lieu, une ville ou une commune à situer sur la carte !";
+        } elseif (preg_match('/(nouchi|argot|expression|surnom|familier|terme|langue)/u', $lowDef)) {
+            $candidats[] = "🗣️ Piste d'ambiance : Pur esprit Nouchi ou expression typique d'ici !";
+        } elseif (preg_match('/(danse|musique|masque|tissu|tradition|peuple|fête|tambour|jeu|royaume|reine|roi)/u', $lowDef)) {
+            $candidats[] = "🎶 Piste d'ambiance : Culture, musique, peuple ou tradition ivoirienne !";
+        } elseif (preg_match('/(animal|oiseau|mammifère|arbre|forêt|savane|reptile|félin|poisson)/u', $lowDef)) {
+            $candidats[] = "🌿 Piste d'ambiance : Direction la nature, la faune ou la flore !";
+        } elseif (preg_match('/(sport|football|match|ballon|stade|champion|attaquant|équipe|coupe)/u', $lowDef)) {
+            $candidats[] = "⚽ Piste d'ambiance : Univers du sport et de la compétition !";
+        }
+    }
+
+    $seed = abs(crc32($date . '_c' . $creneau . '_' . $defBase));
+    $lettresUniques = array_values(array_unique($lettresMDJ));
+    if (count($lettresUniques) > 1) {
+        $poolLettres   = array_slice($lettresUniques, 1);
+        $lettreSecrete = $poolLettres[$seed % count($poolLettres)];
+        $candidats[]   = "🔤 Indice mystère : Ce mot contient la lettre « {$lettreSecrete} » quelque part… mais à quelle place ?";
+    }
+
+    $nbVoyelles = preg_match_all('/[AEIOUYÀÂÄÉÈÊËÎÏÔÖÙÛÜ]/u', $mot);
+    $premiereEstVoyelle = preg_match('/^[AEIOUYÀÂÄÉÈÊËÎÏÔÖÙÛÜ]/u', $mot) === 1;
+    $candidats[] = "🧩 Piste structure : Ce mot de {$longueurMDJ} lettres compte {$nbVoyelles} voyelle" . ($nbVoyelles > 1 ? 's' : '') . " et commence par une " . ($premiereEstVoyelle ? 'voyelle' : 'consonne') . ".";
+
+    return $candidats[$seed % count($candidats)];
+}
+
+/**
  * Retourne le mot et la définition du créneau immédiatement précédent (si déjà passé depuis le lancement).
  */
 function obtenir_mot_creneau_precedent(mysqli $conn): ?array {

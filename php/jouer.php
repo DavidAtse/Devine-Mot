@@ -84,6 +84,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         }
     }
 
+    $indiceGratuit = ($motDuJour !== '')
+        ? generer_indice_gratuit_creneau($conn, $aujourdhui, $creneau, $motDuJour)
+        : null;
+
     $podiumCreneau = obtenir_podium_creneau($conn, $aujourdhui, $creneau);
 
     $conn->close();

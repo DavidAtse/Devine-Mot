@@ -78,6 +78,12 @@ $waInvite  = 'https://wa.me/?text=' . rawurlencode("🇨🇮🔥 Viens tester to
 // Mot du créneau précédent (pour éliminer la frustration quand un mot a été raté)
 $prevWordInfo = obtenir_mot_creneau_precedent($conn);
 
+// Indice mystère gratuit affiché automatiquement sur chaque créneau
+$motCourantAuto = jeu_est_lance() ? assigner_mot_creneau($conn, date('Y-m-d'), creneau_actuel()) : '';
+$indiceGratuitAuto = ($motCourantAuto !== '')
+    ? generer_indice_gratuit_creneau($conn, date('Y-m-d'), creneau_actuel(), $motCourantAuto)
+    : '';
+
 $conn->close();
 ?>
 <!DOCTYPE html>
@@ -325,13 +331,16 @@ $conn->close();
                 </div>
                 <p class="tuiles-hint">Les lettres <span style="color:#22c55e">vertes</span> sont à la bonne position</p>
 
-                <!-- Barre d'indices (1 indice mystère gratuit + indices payables en pièces) -->
+                <!-- Encart indice mystère gratuit (affiché automatiquement à chaque créneau) -->
+                <?php if ($indiceGratuitAuto !== ''): ?>
+                <div id="hintFreeBox" class="hint-def-box hint-free-box" style="display:block;">
+                    <span class="hint-def-tag hint-free-tag">🎲 Indice du créneau</span>
+                    <p id="hintFreeText"><?= htmlspecialchars($indiceGratuitAuto) ?></p>
+                </div>
+                <?php endif; ?>
+
+                <!-- Barre d'indices (payables en pièces côté serveur) -->
                 <div class="hints-bar" id="hintsBar">
-                    <button type="button" id="btnHintGratuit" class="btn-hint btn-hint-free" onclick="acheterIndice('gratuit')">
-                        <span class="btn-hint-ico">🎲</span>
-                        <span>Indice mystère</span>
-                        <span class="btn-hint-cost btn-hint-cost-free">GRATUIT</span>
-                    </button>
                     <button type="button" id="btnHintLettre" class="btn-hint" onclick="acheterIndice('lettre')">
                         <span class="btn-hint-ico">💡</span>
                         <span>Révéler 1 lettre</span>
@@ -346,12 +355,6 @@ $conn->close();
                         <span class="btn-hint-ico">🛒</span>
                         <span>Boutique</span>
                     </button>
-                </div>
-
-                <!-- Encart indice mystère gratuit (affiché dès clic ou reload) -->
-                <div id="hintFreeBox" class="hint-def-box hint-free-box" style="display:none;">
-                    <span class="hint-def-tag hint-free-tag">🎲 Indice mystère gratuit</span>
-                    <p id="hintFreeText"></p>
                 </div>
 
                 <!-- Encart indice de définition (affiché dès achat ou reload) -->
