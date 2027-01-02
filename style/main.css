@@ -2956,3 +2956,25 @@ header img.logo-img:hover {
     line-height: 1.45;
     color: rgba(253, 248, 240, 0.86);
 }
+
+/* ===== BOUTON & ENCART INDICE MYSTÈRE GRATUIT ===== */
+.btn-hint-free {
+    background: linear-gradient(135deg, rgba(0, 158, 96, 0.25), rgba(34, 197, 94, 0.16)) !important;
+    border-color: rgba(34, 197, 94, 0.6) !important;
+}
+.btn-hint-free:hover:not(:disabled) {
+    box-shadow: 0 6px 18px rgba(34, 197, 94, 0.32);
+}
+.btn-hint-cost-free {
+    background: #22c55e !important;
+    color: #0b2615 !important;
+    font-weight: 900 !important;
+}
+.hint-free-box {
+    border-color: rgba(34, 197, 94, 0.55) !important;
+    background: linear-gradient(135deg, rgba(0, 158, 96, 0.16), rgba(255, 215, 0, 0.08)) !important;
+    margin-bottom: 10px;
+}
+.hint-free-tag {
+    color: #4ade80 !important;
+}

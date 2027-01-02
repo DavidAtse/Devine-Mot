@@ -69,6 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
     $indicesLettres = [];
     $indiceDef      = null;
+    $indiceGratuit  = null;
     $stI = $conn->prepare('SELECT type_indice, position_lettre, valeur FROM indices_utilises WHERE user_id = ? AND date_jour = ? AND creneau = ? ORDER BY id ASC');
     $stI->bind_param('isi', $userId, $aujourdhui, $creneau);
     $stI->execute();
@@ -78,6 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $indicesLettres[(string)$rowI['position_lettre']] = $rowI['valeur'];
         } elseif ($rowI['type_indice'] === 'definition') {
             $indiceDef = $rowI['valeur'];
+        } elseif ($rowI['type_indice'] === 'gratuit') {
+            $indiceGratuit = $rowI['valeur'];
         }
     }
 
@@ -97,6 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         'streak_jours'      => $streakJours,
         'indices_lettres'   => (object)$indicesLettres,
         'indice_definition' => $indiceDef,
+        'indice_gratuit'    => $indiceGratuit,
         'podium_creneau'    => $podiumCreneau,
     ]);
     exit;

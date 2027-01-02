@@ -366,6 +366,9 @@ async function init() {
                     if (lon) renderTuiles(lon, conf);
                 }
             }
+            if (data.indice_gratuit && typeof afficherIndiceGratuit === "function") {
+                afficherIndiceGratuit(data.indice_gratuit);
+            }
             if (data.indice_definition && typeof afficherIndiceDefinition === "function") {
                 afficherIndiceDefinition(data.indice_definition);
             }
@@ -1380,14 +1383,29 @@ function afficherIndiceDefinition(texte) {
     }
 }
 
-window.acheterIndice = async function(type) {
-    const btnId = (type === "definition") ? "btnHintDef" : "btnHintLettre";
-    const btn   = document.getElementById(btnId);
-    const cout  = (type === "definition")
-        ? ((window.coinCosts && window.coinCosts.definition) || 25)
-        : ((window.coinCosts && window.coinCosts.lettre) || 15);
+function afficherIndiceGratuit(texte) {
+    const box  = document.getElementById("hintFreeBox");
+    const txt  = document.getElementById("hintFreeText");
+    const btn  = document.getElementById("btnHintGratuit");
+    if (txt) txt.textContent = texte;
+    if (box) box.style.display = "block";
+    if (btn) {
+        btn.disabled = true;
+        btn.style.opacity = "0.6";
+    }
+}
 
-    if (_soldeActuel < cout) {
+window.acheterIndice = async function(type) {
+    const isFree = (type === "gratuit");
+    const btnId  = isFree ? "btnHintGratuit" : ((type === "definition") ? "btnHintDef" : "btnHintLettre");
+    const btn    = document.getElementById(btnId);
+    const cout   = isFree
+        ? 0
+        : ((type === "definition")
+            ? ((window.coinCosts && window.coinCosts.definition) || 25)
+            : ((window.coinCosts && window.coinCosts.lettre) || 15));
+
+    if (!isFree && _soldeActuel < cout) {
         const lowAlert = document.getElementById("lowCoinsAlert");
         const lowMsg   = document.getElementById("lowCoinsMsg");
         if (lowMsg) lowMsg.textContent = `Il te faut ${cout} 🪙 pour cet indice (solde : ${_soldeActuel} 🪙). Recharge dès 100 FCFA !`;
@@ -1435,6 +1453,9 @@ window.acheterIndice = async function(type) {
             const lon = parseInt(localStorage.getItem(KEY_LONGUEUR) || "0", 10);
             if (lon) renderTuiles(lon, confirmes);
             showMsg(`💡 Indice débloqué ! La lettre n°${data.position + 1} est « ${data.lettre} » (-${data.cout} 🪙)`, "#4ade80");
+        } else if (data.type === "gratuit") {
+            afficherIndiceGratuit(data.indice);
+            showMsg(data.deja_achete ? "🎲 Indice gratuit déjà débloqué sur ce créneau !" : "🎲 Indice mystère gratuit débloqué !", "#4ade80");
         } else if (data.type === "definition") {
             afficherIndiceDefinition(data.indice);
             showMsg(data.deja_achete ? "📖 Indice définition déjà débloqué !" : `📖 Indice définition débloqué (-${data.cout} 🪙) !`, "#4ade80");
@@ -1447,6 +1468,9 @@ window.acheterIndice = async function(type) {
             btn.disabled = false;
         } else if (btn && type === "definition") {
             const box = document.getElementById("hintDefBox");
+            if (!box || box.style.display === "none") btn.disabled = false;
+        } else if (btn && type === "gratuit") {
+            const box = document.getElementById("hintFreeBox");
             if (!box || box.style.display === "none") btn.disabled = false;
         }
     }
