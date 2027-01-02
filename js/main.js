@@ -953,16 +953,32 @@ async function _updateNotifButton() {
             btn.style.color = '#F77F00';
         }
     } else if (perm === 'denied') {
-        btn.textContent = '?? Notifications bloquées';
-        btn.disabled = true;
-        btn.style.opacity = '0.5';
+        btn.textContent = '🔕 Notifications bloquées — Comment débloquer ?';
+        btn.disabled = false;
+        btn.style.opacity = '0.85';
     } else {
         btn.textContent = '🔔 Activer les rappels (+10 🪙)';
+        btn.disabled = false;
+        btn.style.opacity = '1';
     }
 }
 
 async function toggleNotification() {
-    if (!('PushManager' in window) || !window._swReg) return;
+    if (!('PushManager' in window) || !window._swReg) {
+        alert("📱 Pour activer les rappels sur iPhone, installe d'abord iMots sur ton écran d'accueil (Safari → Partager → Sur l'écran d'accueil).");
+        return;
+    }
+
+    if (Notification.permission === 'denied') {
+        alert(
+            "🔕 Les notifications sont bloquées dans les réglages de ton navigateur.\n\n" +
+            "Pour les débloquer (et gagner +10 🪙) :\n" +
+            "1. Clique sur l'icône 🔒 (ou ⚙️) à gauche de la barre d'adresse en haut.\n" +
+            "2. Ouvre « Autorisations » → « Notifications » → choisis « Autoriser ».\n" +
+            "3. Recharge la page puis clique sur le bouton !"
+        );
+        return;
+    }
 
     const reg = window._swReg;
     const existing = await reg.pushManager.getSubscription();
