@@ -1006,15 +1006,19 @@ async function toggleNotification() {
 
 /* D�clenche l'envoi des notifs du jour côté serveur (une fois par jour) */
 async function _triggerDailyPush() {
-    const todayKey = 'mdj_push_triggered_' + new Date().toISOString().split('T')[0];
-    if (sessionStorage.getItem(todayKey)) return;
-    sessionStorage.setItem(todayKey, '1');
+    const slot = typeof window.CURRENT_CRENEAU === "number"
+        ? window.CURRENT_CRENEAU
+        : Math.floor(new Date().getHours() / 6);
+    const phase = (typeof secondesRestantes === "number" && secondesRestantes <= 1260) ? "20m" : "open";
+    const key = "mdj_push_" + new Date().toISOString().split("T")[0] + "_c" + slot + "_" + phase;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
     try {
-        await fetch(window.BASE_PATH + '/php/push-send.php', { credentials: 'same-origin' });
+        await fetch(window.BASE_PATH + "/php/push-send.php", { credentials: "same-origin" });
     } catch (_) {}
 }
 
-/* Utilitaire : convertit la clé VAPID base64url ? Uint8Array */
+/* Utilitaire : convertit la clé VAPID base64url en Uint8Array */
 function _urlBase64ToUint8Array(base64String) {
     const padding = '='.repeat((4 - base64String.length % 4) % 4);
     const base64  = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
