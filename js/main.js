@@ -708,17 +708,17 @@ function _updateTopNotifBubble(diff) {
     // 2. EN DEHORS DES 20 DERNIÈRES MINUTES
     if (pill) pill.style.display = "none";
 
-    // Si les notifications push ne sont pas encore activées, proposer en douceur
+    // Si les notifications push ne sont pas encore activées, proposer en haut de l'écran avec le bonus +10 🪙
     if (window.Notification && Notification.permission === "default" && !sessionStorage.getItem("notif_prompt_dismissed")) {
         _bubbleMode = "prompt";
         bubble.className = "top-notif-bubble";
         if (iconEl) iconEl.className = "fa-solid fa-bell bubble-icon";
-        if (tagEl) tagEl.innerHTML = `<i class="fa-solid fa-bell"></i> RAPPELS 20 MINUTES`;
+        if (tagEl) tagEl.innerHTML = `<i class="fa-solid fa-bell"></i> RAPPELS + 10 🪙 OFFERTES`;
         if (msgEl) {
-            msgEl.innerHTML = `Active les rappels pour recevoir l'alerte 20 min avant la fin de chaque créneau !`;
+            msgEl.innerHTML = `Active les rappels en 1 clic : alerte à chaque nouveau mot &amp; -20 min + <strong>+10 🪙 offertes</strong> !`;
         }
         if (actionBtn) {
-            actionBtn.textContent = "🔔 Activer";
+            actionBtn.textContent = "🔔 Activer (+10 🪙)";
             actionBtn.style.display = "block";
         }
         bubble.style.display = "block";
@@ -927,10 +927,33 @@ if ('serviceWorker' in navigator) {
 }
 
 /* Affiche le bouton notification selon l'�tat de permission */
-function _initNotifButton(reg) {
+async function _initNotifButton(reg) {
     const btn = document.getElementById('notifBtn');
     if (!btn || !('PushManager' in window)) return;
     btn.style.display = 'block';
+
+    // Si le joueur a déjà autorisé les notifications dans son navigateur (sans avoir cliqué sur le bouton),
+    // on l'abonne automatiquement en arrière-plan pour qu'il reçoive tous les créneaux !
+    if (window.Notification && Notification.permission === 'granted' && reg && window.vapidKey) {
+        try {
+            let sub = await reg.pushManager.getSubscription();
+            if (!sub) {
+                sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: _urlBase64ToUint8Array(window.vapidKey)
+                });
+            }
+            if (sub && !sessionStorage.getItem('imots_push_synced')) {
+                sessionStorage.setItem('imots_push_synced', '1');
+                await fetch(window.BASE_PATH + '/php/push-subscribe.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.csrfToken },
+                    body: JSON.stringify({ action: 'subscribe', subscription: sub.toJSON() })
+                });
+            }
+        } catch (_) {}
+    }
+
     _updateNotifButton();
 }
 
